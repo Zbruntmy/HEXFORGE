@@ -1,0 +1,106 @@
+{
+  "id": "forest",
+  "name": "Forest",
+  "icon": "⬢",
+  "scheme": "dark",
+  "colors": {
+    "bg": "#0A0F0C",
+    "surface": "#121A15",
+    "surface2": "#1C2B21",
+    "ink": "#E2E8F0",
+    "muted": "#94A3B8",
+    "line": "#2E4234",
+    "accent": "#43A047",
+    "accentInk": "#FFFFFF",
+    "safe": "#5FD39A",
+    "miss": "#FF7B6E",
+    "warn": "#F2B544",
+    "glowRing": "rgba(67,160,71,.35)",
+    "glowSoft": "rgba(46,125,50,.35)",
+    "glowMark": "rgba(67,160,71,.30)"
+  },
+  "soft": {
+    "accent": 0.16,
+    "safe": 0.12,
+    "miss": 0.12,
+    "warn": 0.13
+  },
+  "fonts": {
+    "display": "\"Barlow Semi Condensed\",\"Arial Narrow\",system-ui,sans-serif",
+    "body": "\"Inter\",system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif",
+    "mono": "\"JetBrains Mono\",ui-monospace,SFMono-Regular,Consolas,monospace"
+  },
+  "boost": 1,
+  "strength": 1,
+  "grid": {
+    "shape": "hex",
+    "orient": "flat",
+    "size": 18,
+    "gap": 0,
+    "dot": 1.6,
+    "dotBoost": 2.5,
+    "lineWidth": 0.8,
+    "style": "outline",
+    "fillAlpha": 0.3,
+    "cover": "strip",
+    "strip": 560,
+    "fadeStart": 0,
+    "fxFadeStart": 0.55,
+    "opacity": 0.14,
+    "fullOpacity": 0.075,
+    "color": "accent"
+  },
+  "lights": [
+    {
+      "type": "spot",
+      "x": 0.5,
+      "y": -40,
+      "color": "#2E7D32",
+      "glow": {
+        "rx": 590,
+        "ry": 317,
+        "alpha": 0.21
+      },
+      "lift": {
+        "rx": 430,
+        "ry": 400,
+        "amount": 0.16
+      }
+    }
+  ],
+  "fx": {
+    "enabled": true,
+    "pulses": {
+      "on": true,
+      "every": [
+        2600,
+        6000
+      ],
+      "duration": [
+        2600,
+        3800
+      ],
+      "double": 0.35,
+      "peak": 0.42,
+      "fill": 0.28
+    },
+    "sweep": {
+      "on": true,
+      "gap": [
+        9000,
+        14000
+      ],
+      "band": 90,
+      "speed": 5.5,
+      "peak": 0.3,
+      "fill": 0.18
+    },
+    "cursor": {
+      "on": true,
+      "radius": 130,
+      "peak": 0.34,
+      "fill": 0.22,
+      "ease": 0.12
+    }
+  }
+}

@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en" data-hf-preset="cobalt" data-hf-watermark>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>HEXFORGE · Showcase</title>
+<meta name="claude:search" content="A showcase of the HEXFORGE design system: a dark, glowing honeycomb backdrop behind cards, buttons, stats and forms. Switch between Cobalt, Forest, Ruby and Light presets and try engine settings like whole-page cover, hex, square or dot grids, strength and live effects. A style guide and component gallery.">
+<!--@@HEXFORGE@@-->
+<style>
+  .knobs{display:grid;gap:12px}
+  .knob{display:grid;grid-template-columns:7.5rem minmax(0,1fr);gap:10px;align-items:center}
+  @media (max-width:560px){.knob{grid-template-columns:1fr}}
+  .swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+  .sw{border:1px solid var(--hf-line);border-radius:var(--hf-r);overflow:hidden;background:var(--hf-surface)}
+  .sw i{display:block;height:34px}
+  .sw span{display:block;padding:6px 8px;font:500 .66rem var(--hf-f-mono);color:var(--hf-muted);letter-spacing:.06em}
+</style>
+</head>
+<body>
+<main class="wrap">
+
+  <header class="top">
+    <button class="iconbtn" data-hf-switch>⬢ Cobalt</button>
+    <div class="eyebrow">Design system · v1.0</div>
+    <h1>HEXFORGE</h1>
+    <div class="lbl">Hex Effects &amp; eXperience Framework Of Radiant Glowing Elements</div>
+    <p class="lede">One look for every tool. This page shows the engine, the four starting presets and every component on the new tokens.</p>
+    <div class="meta"><span id="m-preset">Preset · Cobalt</span><span>Engine <span id="m-ver"></span></span><span>No Tampermonkey needed</span></div>
+  </header>
+
+  <section>
+    <div class="eyebrow">Presets</div>
+    <div class="chips big" id="presetChips"></div>
+    <p class="note">Each page lists the presets it offers. The button in the header cycles them, and the choice is saved on this device.</p>
+  </section>
+
+  <section>
+    <div class="eyebrow">Engine check</div>
+    <div class="card plain knobs">
+      <div class="knob"><span class="lbl">Cover</span><div class="chips" data-knob="cover"><button class="chip on" data-v="strip">Top strip</button><button class="chip" data-v="full">Whole page</button></div></div>
+      <div class="knob"><span class="lbl">Shape</span><div class="chips" data-knob="shape"><button class="chip on" data-v="hex-flat">Hex flat</button><button class="chip" data-v="hex-pointy">Hex pointy</button><button class="chip" data-v="square">Square</button><button class="chip" data-v="dots">Dots</button></div></div>
+      <div class="knob"><span class="lbl">Strength</span><div class="chips" data-knob="strength"><button class="chip" data-v="0.6">Low</button><button class="chip on" data-v="1">Medium</button><button class="chip" data-v="1.6">High</button></div></div>
+      <div class="knob"><span class="lbl">Live effects</span><div class="chips" data-knob="fx"><button class="chip on" data-v="on">On</button><button class="chip" data-v="off">Off</button></div></div>
+      <div class="knob"><span class="lbl">Quality</span><div class="chips" data-knob="quality"><button class="chip on" data-v="high">High def</button><button class="chip" data-v="low">Low def</button></div></div>
+      <p class="note">These are runtime overrides on top of the preset. The full set of knobs comes with the tuning tool in Phase 2.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">Tokens</div>
+    <div class="swatches" id="swatches"></div>
+  </section>
+
+  <section>
+    <div class="eyebrow">Buttons and chips</div>
+    <div class="row"><button class="btn primary">Start drill</button><button class="btn">Secondary</button><button class="btn ghost">Ghost</button></div>
+    <div class="row"><button class="btn safe">Mark known</button><button class="btn warn">Skip</button><button class="btn miss">Reset</button><button class="btn sm">Small</button><button class="linkbtn">Text link button</button></div>
+    <div class="chips"><button class="chip on">All</button><button class="chip">D1</button><button class="chip">D2</button><button class="toggle on">Review mode</button></div>
+    <div class="row"><span class="pill">D1</span><span class="pill safe">Known</span><span class="pill warn">Due</span><span class="pill miss">Weak</span></div>
+  </section>
+
+  <section>
+    <div class="eyebrow">Your numbers</div>
+    <div class="stats">
+      <div><b>182</b><span>Seen / 410</span><i class="sbar"><i style="width:44%"></i></i></div>
+      <div><b>23</b><span>Due now</span><i class="sbar warn"><i style="width:13%"></i></i></div>
+      <div><b>86%</b><span>Last exam</span><i class="sbar safe"><i style="width:86%"></i></i></div>
+      <div><b>7</b><span>Weak</span><i class="sbar miss"><i style="width:9%"></i></i></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">Modes</div>
+    <div class="tiles">
+      <button class="tile main"><b>Smart Mix</b><span>The recommended choice.</span></button>
+      <button class="tile"><b>Quick Flip</b><span>Short description of a mode.</span></button>
+      <button class="tile hard full"><b>The Crucible</b><span>The hard or risky option, full width.</span></button>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">Reading</div>
+    <div class="card">
+      <h3>Text on the backdrop</h3>
+      <p>Long text is the real test of a backdrop. The honeycomb sits behind the content and fades out down the strip, so reading text further down the page stays on a clean background. Lights brighten the grid near them, and live effects stay faint enough that they never compete with the words.</p>
+      <p>Every color on this page comes from the preset's tokens. Switch presets and the cards, buttons, text and the grid all change together.</p>
+    </div>
+    <div class="next"><b>Study next: D2 · Threats</b><p>Why it matters, in one line.</p><div class="row"><button class="btn">Go</button><button class="btn ghost">Later</button></div></div>
+    <div class="row2">
+      <div class="fb good"><div class="verdict">Correct</div><p>Feedback block, good.</p></div>
+      <div class="fb bad"><div class="verdict">Not quite</div><p>Feedback block, bad.</p></div>
+    </div>
+    <div class="clue"><b>Key clue</b>One memorable line.</div>
+  </section>
+
+  <section>
+    <div class="eyebrow">Lists and tables</div>
+    <ol class="steps"><li><div><b>Pick a preset</b><p>Or make one in the tuner.</p></div></li><li><div><b>Paste the block</b><p>Or link the files in a git project.</p></div></li></ol>
+    <ul class="ticks"><li>Plain</li><li class="safe">Good</li><li class="warn">Caution</li><li class="miss">Bad</li></ul>
+    <div class="table-wrap"><table class="cs"><thead><tr><th>Preset</th><th>Accent</th><th>Boost</th></tr></thead><tbody id="presetTable"></tbody></table></div>
+  </section>
+
+  <section class="reveal">
+    <div class="eyebrow">Forms</div>
+    <div class="row2">
+      <div class="field"><span class="lbl">Name</span><input type="text" placeholder="Type here"></div>
+      <div class="field"><span class="lbl">Floor</span><select><option>Floor 1</option><option>Floor 2</option></select></div>
+    </div>
+    <div class="field"><span class="lbl">Notes</span><textarea placeholder="Longer text"></textarea></div>
+    <div class="bar"><i style="width:62%"></i></div>
+  </section>
+
+  <footer>HEXFORGE · built from one source · fonts embedded with system fallbacks</footer>
+</main>
+
+<script>
+(function(){
+  var H = window.HEXFORGE;
+  document.getElementById('m-ver').textContent = 'v' + H.version;
+  var chips = document.getElementById('presetChips');
+  H.list().forEach(function(id){
+    var p = H.preset(id), b = document.createElement('button');
+    b.className = 'chip'; b.dataset.id = id; b.textContent = p.name;
+    b.onclick = function(){ H.use(id); };
+    chips.appendChild(b);
+  });
+  var tb = document.getElementById('presetTable');
+  H.list().forEach(function(id){
+    var p = H.preset(id), tr = document.createElement('tr');
+    tr.innerHTML = '<td></td><td class="mono"></td><td class="mono"></td>';
+    tr.children[0].textContent = p.name; tr.children[1].textContent = p.colors.accent; tr.children[2].textContent = p.boost;
+    tb.appendChild(tr);
+  });
+  var SW = ['bg','surface','surface2','ink','muted','line','accent','safe','miss','warn'];
+  var sw = document.getElementById('swatches');
+  SW.forEach(function(t){ var d=document.createElement('div'); d.className='sw'; d.innerHTML='<i style="background:var(--hf-'+t+')"></i><span>--hf-'+t+'</span>'; sw.appendChild(d); });
+
+  var state = { cover:'strip', shape:'hex-flat', strength:'1', fx:'on', quality:'high' };
+  function push(){
+    var sh = state.shape.split('-');
+    H.override({ strength: +state.strength, grid: { cover: state.cover, shape: sh[0], orient: sh[1] || 'flat' } });
+    document.documentElement.setAttribute('data-hf-fx', state.fx);
+    document.documentElement.setAttribute('data-hf-quality', state.quality);
+  }
+  document.querySelectorAll('[data-knob]').forEach(function(g){
+    g.addEventListener('click', function(e){
+      var b = e.target.closest('.chip'); if(!b) return;
+      state[g.dataset.knob] = b.dataset.v;
+      g.querySelectorAll('.chip').forEach(function(c){ c.classList.toggle('on', c === b); });
+      push();
+    });
+  });
+  function mark(){
+    var id = H.current(), p = H.preset(id);
+    chips.querySelectorAll('.chip').forEach(function(c){ c.classList.toggle('on', c.dataset.id === id); });
+    document.getElementById('m-preset').textContent = 'Preset · ' + p.name;
+  }
+  document.addEventListener('hexforge:change', mark); mark();
+})();
+</script>
+</body>
+</html>
