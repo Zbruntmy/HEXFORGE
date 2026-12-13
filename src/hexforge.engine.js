@@ -17,6 +17,9 @@
           "list":["cobalt","midnight"],
           "override":{"fx":{"pulses":{"every":[5000,9000]}}}}
        then close the script tag as usual
+   Lights (preset "lights" list): spot (page or screen, or behind elements via "target": a CSS
+   selector), band (along an edge), vignette (bright middle and dark edges, or lit edges).
+   Effects (preset "fx"): pulses, sweep, cursor, ripple, breathe, trail, click (flare/ripple/burst).
    Preset button: any element with data-hf-switch cycles the page's presets.
    API: HEXFORGE.use(id) .cycle() .current() .list() .preset(id) .register(preset)
         .override(partial) .setWatermark(svg|false) .redraw()
@@ -175,6 +178,24 @@
     for (let k = k0; k <= k1; k++) for (let j = j0; j <= j1; j++) fn(L.center(k, j), k, j);
   }
 
+  // ---------- defaults: fill in anything an older preset doesn't have ----------
+  const FX_DEFAULTS = {
+    enabled: true,
+    pulses: { on: true, every: [2600, 6000], duration: [2600, 3800], double: 0.35, peak: 0.42, fill: 0.28 },
+    sweep: { on: true, gap: [9000, 14000], band: 90, speed: 5.5, peak: 0.3, fill: 0.18 },
+    cursor: { on: true, radius: 130, peak: 0.34, fill: 0.22, ease: 0.12 },
+    ripple: { on: false, every: [7000, 14000], speed: 220, width: 36, reach: 420, peak: 0.32, fill: 0.16 },
+    breathe: { on: false, period: 7000, depth: 0.35 },
+    trail: { on: false, length: 700, radius: 46, peak: 0.3, fill: 0.2 },
+    click: { mode: 'off', peak: 0.6, fill: 0.35, duration: 900, radius: 70, speed: 320, width: 34, reach: 260 },
+  };
+  const LIGHT_DEFAULTS = {
+    spot: { anchor: 'page', x: 0.5, y: -40, color: 'glow', glow: { rx: 590, ry: 317, alpha: 0.21 }, lift: { rx: 430, ry: 400, amount: 0.16 } },
+    band: { edge: 'left', anchor: 'screen', color: 'accent', glow: { size: 220, alpha: 0.16 }, lift: { size: 180, amount: 0.14 } },
+    vignette: { mode: 'center', color: 'glow', glow: { size: 0.7, alpha: 0.18 }, lift: { amount: 0.1 }, shade: { alpha: 0.35, color: '#000000' } },
+  };
+  function fullLight(l) { const d = LIGHT_DEFAULTS[l && l.type]; return d ? merge(merge({ type: l.type }, d), l) : null; }
+
   // ---------- the backdrop engine ----------
   function createEngine() {
     const mqMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -186,32 +207,92 @@
     const ctx = cv.getContext('2d');
 
     let P, G, F, L, path, rgb, k, base, Q, dots, W = 0, VH = 0, dpr = 1, pageLayer = null, pageH = 0, tileLayer = null;
-    let pulses = [], sweep = null, mouse = null, mi = 0, raf = 0, timer = 0, nextPulse = 0, nextSweep = 0;
+    let baked = [], live = [];      // lights drawn once into the page layer / lights drawn on every repaint
+    let pulses = [], rings = [], trail = [], sweep = null, mouse = null, mi = 0;
+    let raf = 0, timer = 0, nextPulse = 0, nextSweep = 0, nextRing = 0;
     let lastFrame = 0, needFull = true, prevRects = [];
 
     const full = () => G.cover === 'full';
     const fxOn = () => root.getAttribute('data-hf-fx') !== 'off' && F.enabled !== false;
-    const live = () => fxOn() && !mqMotion.matches && !document.hidden;
-    function fade(y) {   // effects fade out down the strip
-      if (full()) return 1;
-      const s = G.strip, f0 = G.fxFadeStart;
-      return y <= s * f0 ? 1 : Math.max(0, 1 - (y - s * f0) / (s * (1 - f0)));
-    }
-    function staticFade(y) {
-      const s = G.strip, f0 = G.fadeStart || 0;
-      return y <= s * f0 ? 1 : Math.max(0, 1 - (y - s * f0) / (s * (1 - f0)));
-    }
-    function lightX(l) { return l.x <= 1 ? l.x * W : l.x; }
-    function lift(x, y) {   // how much the lights brighten a cell
-      let a = 0;
-      for (const l of P.lights || []) {
-        if (l.type !== 'spot' || !l.lift || !l.lift.amount) continue;
-        const dx = (x - lightX(l)) / l.lift.rx, dy = (y - l.y) / l.lift.ry, f = 1 - dx * dx - dy * dy;
-        if (f > 0) a += l.lift.amount * f * f;
+    const animate = () => fxOn() && !mqMotion.matches && !document.hidden;
+    const fadeAt = (y, f0) => { if (full()) return 1; const s = G.strip; return y <= s * f0 ? 1 : Math.max(0, 1 - (y - s * f0) / (s * (1 - f0))); };
+    const fade = y => fadeAt(y, G.fxFadeStart);
+    const staticFade = y => { const s = G.strip, f0 = G.fadeStart || 0; return y <= s * f0 ? 1 : Math.max(0, 1 - (y - s * f0) / (s * (1 - f0))); };
+    const colorOf = c => c === 'glow' || !c ? P.colors.glowSoft : (P.colors[c] || c);
+
+    // ----- lights -----
+    /* Each light knows two things: its glow (painted colour) and its lift (how much it
+       brightens the grid lines under it). Page spots without a target are baked into the
+       page layer once; bands, vignettes, screen-anchored spots and spots behind elements
+       are drawn on every repaint, clipped to the parts of the screen being repainted. */
+    function resolveLights() {
+      baked = []; live = [];
+      for (const raw of P.lights || []) {
+        const l = fullLight(raw); if (!l) continue;
+        if (l.type === 'spot' && l.target) {
+          let els = []; try { els = Array.from(document.querySelectorAll(l.target)).slice(0, 24); } catch (e) {}
+          const sy = scrollY;
+          els.forEach(el => {
+            const r = el.getBoundingClientRect(); if (!r.width && !r.height) return;
+            live.push(Object.assign({}, l, { anchor: 'page', cx: r.left + r.width / 2, cy: r.top + sy + r.height / 2 }));
+          });
+        } else if (l.type === 'spot') {
+          const s = Object.assign({}, l, { cx: l.x <= 1 ? l.x * W : l.x, cy: l.y });
+          (l.anchor === 'screen' || s.cy + Math.max(l.glow.ry, l.lift.ry) > 2400 ? live : baked).push(s);
+        } else live.push(l);
       }
-      return a * k;
     }
-    function lightColor(l) { return l.color === 'glow' || !l.color ? P.colors.glowSoft : (P.colors[l.color] || l.color); }
+    // how much a light brightens the cell at screen point (x, ys), scroll sy
+    function liftOf(l, x, ys, sy) {
+      if (!l.lift || !l.lift.amount) return 0;
+      let f = 0;
+      if (l.type === 'spot') {
+        const cy = l.anchor === 'screen' ? l.cy : l.cy - sy;
+        const dx = (x - l.cx) / l.lift.rx, dy = (ys - cy) / l.lift.ry; f = 1 - dx * dx - dy * dy;
+      } else if (l.type === 'band') {
+        const y = l.anchor === 'page' ? ys + sy : ys;
+        const d = l.edge === 'top' ? y : l.edge === 'bottom' ? (l.anchor === 'page' ? Infinity : VH - ys) : l.edge === 'left' ? x : W - x;
+        f = 1 - d / Math.max(1, l.lift.size);
+      } else if (l.type === 'vignette') {
+        const dx = (x - W / 2) / (W / 2), dy = (ys - VH / 2) / (VH / 2), r = Math.sqrt(dx * dx + dy * dy) / Math.SQRT2, s = Math.max(0.05, l.glow.size);
+        f = l.mode === 'edges' ? (r - (1 - s)) / s : 1 - r / s;
+      }
+      return f > 0 ? l.lift.amount * f * f : 0;
+    }
+    function paintGlow(c, l, sy) {
+      const col = colorOf(l.color);
+      c.save();
+      if (l.type === 'spot' && l.glow && l.glow.alpha) {
+        const cy = l.anchor === 'screen' || sy == null ? l.cy : l.cy - sy, r = l.glow.rx;
+        c.translate(l.cx, cy); c.scale(1, l.glow.ry / r);
+        const g = c.createRadialGradient(0, 0, 0, 0, 0, r);
+        g.addColorStop(0, rgba(col, l.glow.alpha)); g.addColorStop(1, rgba(col, 0));
+        c.fillStyle = g; c.fillRect(-r, -r, 2 * r, 2 * r);
+      } else if (l.type === 'band' && l.glow && l.glow.alpha) {
+        const s = l.glow.size, top = l.anchor === 'page' ? -sy : 0;
+        const pts = { top: [0, top, 0, top + s], bottom: [0, VH, 0, VH - s], left: [0, 0, s, 0], right: [W, 0, W - s, 0] }[l.edge] || [0, 0, 0, s];
+        if (!(l.anchor === 'page' && l.edge === 'bottom')) {
+          const g = c.createLinearGradient(pts[0], pts[1], pts[2], pts[3]);
+          g.addColorStop(0, rgba(col, l.glow.alpha)); g.addColorStop(1, rgba(col, 0));
+          c.fillStyle = g; c.fillRect(0, Math.min(0, top), W, VH + Math.abs(top));
+        }
+      } else if (l.type === 'vignette') {
+        const R = Math.hypot(W, VH) / 2, s = Math.max(0.05, l.glow.size);
+        c.translate(W / 2, VH / 2); c.scale(W / (2 * R) * Math.SQRT2, VH / (2 * R) * Math.SQRT2);
+        if (l.glow.alpha) {
+          const g = c.createRadialGradient(0, 0, 0, 0, 0, R);
+          if (l.mode === 'edges') { g.addColorStop(Math.max(0, 1 - s), rgba(col, 0)); g.addColorStop(1, rgba(col, l.glow.alpha)); }
+          else { g.addColorStop(0, rgba(col, l.glow.alpha)); g.addColorStop(Math.min(1, s), rgba(col, 0)); }
+          c.fillStyle = g; c.fillRect(-R * 2, -R * 2, R * 4, R * 4);
+        }
+        if (l.shade && l.shade.alpha && l.mode !== 'edges') {
+          const g = c.createRadialGradient(0, 0, R * Math.min(0.9, s * 0.6), 0, 0, R);
+          g.addColorStop(0, rgba(l.shade.color || '#000', 0)); g.addColorStop(1, rgba(l.shade.color || '#000', l.shade.alpha));
+          c.fillStyle = g; c.fillRect(-R * 2, -R * 2, R * 4, R * 4);
+        }
+      }
+      c.restore();
+    }
 
     function layer(w, h, fn) {
       const el = document.createElement('canvas');
@@ -229,32 +310,23 @@
     function build() {
       dpr = Math.min(window.devicePixelRatio || 1, Q.maxDpr); W = innerWidth; VH = innerHeight;
       cv.width = Math.ceil(W * dpr); cv.height = Math.ceil(VH * dpr);
+      resolveLights();
       let lightsBottom = 0;
-      for (const l of P.lights || []) {
-        if (l.type !== 'spot') continue;
-        lightsBottom = Math.max(lightsBottom, l.y + Math.max(l.glow ? l.glow.ry : 0, l.lift ? l.lift.ry : 0));
-      }
+      for (const l of baked) lightsBottom = Math.max(lightsBottom, l.cy + Math.max(l.glow ? l.glow.ry : 0, l.lift ? l.lift.ry : 0));
       pageH = Math.min(2400, Math.max(full() ? 0 : G.strip, lightsBottom));
-      // page-anchored layer: light glows + the strip honeycomb (or, in whole-page mode, just the lit cells)
+      // page-anchored layer: baked light glows + the strip honeycomb (in whole-page mode, just the lit cells)
       pageLayer = pageH > 0 ? layer(W, pageH, c => {
-        for (const l of P.lights || []) {
-          if (l.type !== 'spot' || !l.glow || !l.glow.alpha) continue;
-          const col = lightColor(l), r = l.glow.rx;
-          c.save(); c.translate(lightX(l), l.y); c.scale(1, l.glow.ry / r);
-          const g = c.createRadialGradient(0, 0, 0, 0, 0, r);
-          g.addColorStop(0, rgba(col, l.glow.alpha)); g.addColorStop(1, rgba(col, 0));
-          c.fillStyle = g; c.fillRect(-r, -r, 2 * r, 2 * r); c.restore();
-        }
+        for (const l of baked) paintGlow(c, l, null);
         c.lineWidth = G.lineWidth;
         eachCell(L, 0, 0, W, pageH, p => {
-          const a = (full() ? 0 : base * staticFade(p[1])) + lift(p[0], p[1]);
+          let a = full() ? 0 : base * staticFade(p[1]);
+          for (const l of baked) a += liftOf(l, p[0], p[1], 0) * k;
           if (a > 0.004) paintCell(c, p[0], p[1], Math.min(1, a));
         });
       }) : null;
-      // whole-page mode: one uniform tile that scrolls with the page
       tileLayer = full() ? layer(W, VH + 2 * L.period, c => {
         c.lineWidth = G.lineWidth;
-        const a = (G.fullOpacity * k);
+        const a = G.fullOpacity * k;
         c.beginPath(); eachCell(L, 0, 0, W, VH + 2 * L.period, p => path(c, p[0], p[1]));
         if (dots) { c.fillStyle = 'rgba(' + rgb + ',' + a.toFixed(3) + ')'; c.fill(); }
         else {
@@ -262,6 +334,12 @@
           if (G.style !== 'fill') { c.strokeStyle = 'rgba(' + rgb + ',' + a.toFixed(3) + ')'; c.stroke(); }
         }
       }) : null;
+      // breathing: the whole backdrop slowly brightens and dims (a CSS animation, no drawing)
+      const br = F.breathe;
+      if (br.on && animate()) {
+        cv.style.setProperty('--hf-breathe-min', String(Math.max(0, 1 - br.depth)));
+        cv.style.animation = 'hf-breathe ' + Math.max(1000, br.period) + 'ms ease-in-out infinite';
+      } else cv.style.animation = '';
       needFull = true;
     }
 
@@ -269,7 +347,7 @@
        group is drawn with one fill + one stroke, instead of two calls per cell. */
     const batch = new Map();
     function lightCell(x, y, a, fill) {
-      const key = Math.round(Math.min(a, 0.99) * 100) * 100 + Math.round(fill * 100);
+      const key = Math.round(Math.min(a, 0.99) * 100) * 100 + Math.round(Math.min(fill, 0.99) * 100);
       let pts = batch.get(key); if (!pts) batch.set(key, pts = []);
       pts.push(x, y);
     }
@@ -279,7 +357,7 @@
         ctx.beginPath();
         for (let i = 0; i < pts.length; i += 2) path(ctx, pts[i], pts[i + 1]);
         if (dots) { ctx.fillStyle = 'rgba(' + rgb + ',' + a.toFixed(2) + ')'; ctx.fill(); continue; }
-        ctx.fillStyle = 'rgba(' + rgb + ',' + (a * fill).toFixed(3) + ')'; ctx.fill();
+        if (fill) { ctx.fillStyle = 'rgba(' + rgb + ',' + (a * fill).toFixed(3) + ')'; ctx.fill(); }
         ctx.strokeStyle = 'rgba(' + rgb + ',' + a.toFixed(2) + ')'; ctx.stroke();
       }
       batch.clear();
@@ -290,6 +368,15 @@
     function effectRects(now, sy) {
       const r = [], bx = L.rx + 3, by = L.ry + 3;
       for (const q of pulses) if (now >= q.t0) r.push([q.x - bx, q.y - sy - by, 2 * bx, 2 * by]);
+      for (const g of rings) {
+        const rad = (now - g.t0) / 1000 * g.speed + g.width + bx;
+        if (now >= g.t0) r.push([g.x - rad, g.y - sy - rad, 2 * rad, 2 * rad]);
+      }
+      if (trail.length) {
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; const R = F.trail.radius + bx;
+        for (const t of trail) { x0 = Math.min(x0, t.x); x1 = Math.max(x1, t.x); y0 = Math.min(y0, t.y); y1 = Math.max(y1, t.y); }
+        r.push([x0 - R, y0 - sy - R, x1 - x0 + 2 * R, y1 - y0 + 2 * R]);
+      }
       if (sweep) {
         const t = (now - sweep.t0) / sweep.dur, B = F.sweep.band;
         if (t > 0 && t < 1) { const py = -B + t * (VH + 2 * B); r.push([0, py - B - by, W, 2 * (B + by)]); }
@@ -307,14 +394,18 @@
       now = now || performance.now();
       const sy = scrollY;
       pulses = pulses.filter(q => now - q.t0 < q.dur);
+      rings = rings.filter(g => (now - g.t0) / 1000 * g.speed < g.reach);
+      trail = trail.filter(t => now - t.t < F.trail.length);
       if (sweep && now - sweep.t0 >= sweep.dur) sweep = null;
       const cur = effectRects(now, sy);
       const rects = needFull ? [[0, 0, W, VH]] : prevRects.concat(cur);
       prevRects = cur; needFull = false;
       if (!rects.length) return;
 
+      // 1. put the still layers back in each box (whole device pixels)
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       const tileY = -Math.round((sy % L.period) * dpr), pageY = -Math.round(sy * dpr);
+      const boxes = [];
       for (const r of rects) {
         const x0 = Math.max(0, Math.floor(r[0] * dpr)), y0 = Math.max(0, Math.floor(r[1] * dpr));
         const x1 = Math.min(cv.width, Math.ceil((r[0] + r[2]) * dpr)), y1 = Math.min(cv.height, Math.ceil((r[1] + r[3]) * dpr));
@@ -322,15 +413,53 @@
         ctx.clearRect(x0, y0, x1 - x0, y1 - y0);
         if (tileLayer) blit(tileLayer, tileY, x0, y0, x1, y1);
         if (pageLayer && sy < pageH) blit(pageLayer, pageY, x0, y0, x1, y1);
+        boxes.push([x0 / dpr, y0 / dpr, (x1 - x0) / dpr, (y1 - y0) / dpr]);
       }
+      if (!boxes.length) return;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.lineWidth = G.lineWidth + 0.1;
+
+      // 2. live lights and live effects, clipped to the boxes so nothing is drawn twice
+      ctx.save();
+      ctx.beginPath(); for (const b of boxes) ctx.rect(b[0], b[1], b[2], b[3]); ctx.clip();
+      if (live.length) {
+        for (const l of live) paintGlow(ctx, l, sy);
+        const seen = new Set();   // boxes can overlap: light each cell once
+        for (const b of boxes) eachCell(L, b[0], b[1] + sy, b[0] + b[2], b[1] + b[3] + sy, (p, i, j) => {
+          const key = i * 100003 + j; if (seen.has(key)) return; seen.add(key);
+          let a = 0; const ys = p[1] - sy;
+          for (const l of live) a += liftOf(l, p[0], ys, sy);
+          a *= k; if (a > 0.004) lightCell(p[0], ys, Math.min(0.99, a), 0);
+        });
+        flush();
+      }
 
       const pu = F.pulses, sw = F.sweep, cu = F.cursor;
       for (const q of pulses) {
         if (now < q.t0) continue;
-        const t = (now - q.t0) / q.dur, a = Math.pow(Math.sin(Math.PI * t), 2) * pu.peak * k * fade(q.y);
-        if (a > 0.004) lightCell(q.x, q.y - sy, a, pu.fill);
+        const t = (now - q.t0) / q.dur, a = Math.pow(Math.sin(Math.PI * t), 2) * (q.peak != null ? q.peak : pu.peak) * k * (q.click ? 1 : fade(q.y));
+        if (a > 0.004) lightCell(q.x, q.y - sy, a, q.fill != null ? q.fill : pu.fill);
+      }
+      for (const g of rings) {
+        if (now < g.t0) continue;
+        const rad = (now - g.t0) / 1000 * g.speed, life = 1 - rad / g.reach;
+        eachCell(L, g.x - rad - g.width, g.y - rad - g.width, g.x + rad + g.width, g.y + rad + g.width, p => {
+          const d = Math.abs(Math.hypot(p[0] - g.x, p[1] - g.y) - rad); if (d >= g.width) return;
+          const f = 1 - d / g.width, a = f * f * g.peak * k * life * (g.click ? 1 : fade(p[1]));
+          if (a > 0.004) lightCell(p[0], p[1] - sy, a, g.fill);
+        });
+      }
+      if (trail.length) {
+        const tr = F.trail, R = tr.radius, lit = new Map();
+        for (const t of trail) {
+          const age = 1 - (now - t.t) / tr.length;
+          eachCell(L, t.x - R, t.y - R, t.x + R, t.y + R, (p, i, j) => {
+            const d = Math.hypot(p[0] - t.x, p[1] - t.y); if (d >= R) return;
+            const f = 1 - d / R, a = f * f * tr.peak * k * age, key = i * 100003 + j, o = lit.get(key);
+            if (!o || o[2] < a) lit.set(key, [p[0], p[1], a]);
+          });
+        }
+        lit.forEach(v => { if (v[2] > 0.004) lightCell(v[0], v[1] - sy, v[2], tr.fill); });
       }
       if (sweep) {
         const t = (now - sweep.t0) / sweep.dur;
@@ -353,23 +482,30 @@
         });
       }
       flush();
+      ctx.restore();
     }
 
-    const rand = (r) => r[0] + Math.random() * (r[1] - r[0]);
+    const rand = r => r[0] + Math.random() * (r[1] - r[0]);
+    function spawnArea() { const topY = scrollY; return [topY, full() ? scrollY + VH : Math.min(G.strip * 0.75, scrollY + VH)]; }
     function tick(now) {
       raf = 0;
       if (!needFull && now - lastFrame < 1000 / Q.fps - 2) { raf = requestAnimationFrame(tick); return; }
       lastFrame = now;
       if (mouse) { mi += ((mouse.on ? 1 : 0) - mi) * (Q.fps < 60 ? Math.min(1, F.cursor.ease * 1.8) : F.cursor.ease); if (!mouse.on && mi < 0.01) { mi = 0; mouse = null; } }
-      if (live() && F.pulses.on && now >= nextPulse) {
+      if (animate() && F.pulses.on && now >= nextPulse) {
         nextPulse = now + rand(F.pulses.every);
-        const topY = scrollY, bottom = full() ? scrollY + VH : Math.min(G.strip * 0.75, scrollY + VH);
-        if (bottom > topY) for (let i = 0, n = Math.random() < F.pulses.double ? 2 : 1; i < n; i++) {
-          const p = L.center(Math.floor(Math.random() * (W / L.px)), Math.floor((topY + Math.random() * (bottom - topY)) / L.py));
+        const [a, b] = spawnArea();
+        if (b > a) for (let i = 0, n = Math.random() < F.pulses.double ? 2 : 1; i < n; i++) {
+          const p = L.center(Math.floor(Math.random() * (W / L.px)), Math.floor((a + Math.random() * (b - a)) / L.py));
           pulses.push({ x: p[0], y: p[1], t0: now + i * 450, dur: rand(F.pulses.duration) });
         }
       }
-      if (live() && F.sweep.on && !sweep && now >= nextSweep) {
+      if (animate() && F.ripple.on && now >= nextRing) {
+        nextRing = now + rand(F.ripple.every);
+        const [a, b] = spawnArea(), rp = F.ripple;
+        if (b > a) rings.push({ x: Math.random() * W, y: a + Math.random() * (b - a), t0: now, speed: rp.speed, width: rp.width, reach: rp.reach, peak: rp.peak, fill: rp.fill });
+      }
+      if (animate() && F.sweep.on && !sweep && now >= nextSweep) {
         sweep = { t0: now, dur: Math.max(3200, VH * F.sweep.speed) };
         nextSweep = now + sweep.dur + rand(F.sweep.gap);
       }
@@ -377,37 +513,72 @@
       schedule();
     }
     function schedule() {
-      if (raf || timer) return;
-      if (pulses.length || mouse || sweep || prevRects.length) { raf = requestAnimationFrame(tick); return; }
-      if (!live()) return;
-      timer = setTimeout(() => { timer = 0; raf = requestAnimationFrame(tick); },
-        Math.max(16, Math.min(F.pulses.on ? nextPulse : Infinity, F.sweep.on ? nextSweep : Infinity, performance.now() + 60000) - performance.now()));
+      if (raf) return;
+      if (pulses.length || rings.length || trail.length || mouse || sweep || prevRects.length) {
+        if (timer) { clearTimeout(timer); timer = 0; }   // something is live now: don't wait for the idle timer
+        raf = requestAnimationFrame(tick); return;
+      }
+      if (timer) return;
+      if (!animate()) return;
+      const next = Math.min(F.pulses.on ? nextPulse : Infinity, F.sweep.on ? nextSweep : Infinity, F.ripple.on ? nextRing : Infinity, performance.now() + 60000);
+      timer = setTimeout(() => { timer = 0; raf = requestAnimationFrame(tick); }, Math.max(16, next - performance.now()));
+    }
+
+    // click effects: flare (the clicked cell), ripple (a ring from the click), burst (the cell and its neighbours)
+    function onClick(e) {
+      const c = F.click; if (!c || c.mode === 'off' || !animate() || e.button > 0) return;
+      const sy = scrollY, x = e.clientX, y = e.clientY + sy, now = performance.now();
+      if (c.mode === 'ripple') rings.push({ x, y, t0: now, speed: c.speed, width: c.width, reach: c.reach, peak: c.peak, fill: c.fill, click: true });
+      else {
+        let best = null, bd = Infinity;
+        eachCell(L, x - L.px, y - L.py, x + L.px, y + L.py, p => { const d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; best = p; } });
+        if (!best) return;
+        if (c.mode === 'flare') pulses.push({ x: best[0], y: best[1], t0: now, dur: c.duration, peak: c.peak, fill: c.fill, click: true });
+        else eachCell(L, best[0] - c.radius, best[1] - c.radius, best[0] + c.radius, best[1] + c.radius, p => {
+          const d = Math.hypot(p[0] - best[0], p[1] - best[1]); if (d > c.radius) return;
+          pulses.push({ x: p[0], y: p[1], t0: now + d * 2.2, dur: c.duration, peak: c.peak * (1 - 0.6 * d / c.radius), fill: c.fill, click: true });
+        });
+      }
+      schedule();
     }
 
     function apply(preset) {
-      P = preset; G = P.grid; F = P.fx;
+      P = preset; G = P.grid; F = merge(FX_DEFAULTS, P.fx || {});
       Q = root.getAttribute('data-hf-quality') === 'low' ? { maxDpr: 1, fps: 30 } : { maxDpr: 2, fps: 60 };
       L = lattice(G); path = shapePath(G); dots = G.shape === 'dots';
       rgb = rgbOf(gridColor(P)).join(',');
       k = (P.strength == null ? 1 : P.strength) * (P.boost == null ? 1 : P.boost) * (dots ? (G.dotBoost || 2.5) : 1);   // dots carry less ink than lines
       base = G.opacity * k;
-      pulses = []; sweep = null; prevRects = [];
+      pulses = []; rings = []; trail = []; sweep = null; prevRects = [];
       if (timer) { clearTimeout(timer); timer = 0; }
-      nextPulse = performance.now() + 1200; nextSweep = performance.now() + 3000;
+      const now = performance.now();
+      nextPulse = now + 1200; nextSweep = now + 3000; nextRing = now + 2000;
       build(); draw(); schedule();
     }
 
     addEventListener('pointermove', e => {
-      if (!fxOn() || !F.cursor.on || e.pointerType !== 'mouse' || !mqFine.matches || mqMotion.matches) return;
-      mouse = { x: e.clientX, y: e.clientY, on: true }; schedule();
+      if (!fxOn() || e.pointerType !== 'mouse' || !mqFine.matches || mqMotion.matches) return;
+      if (F.cursor.on) mouse = { x: e.clientX, y: e.clientY, on: true };
+      if (F.trail.on) {
+        const t = performance.now(), last = trail[trail.length - 1], y = e.clientY + scrollY;
+        if (!last || t - last.t > 24) { trail.push({ x: e.clientX, y, t }); if (trail.length > 40) trail.shift(); }
+      }
+      schedule();
     }, on);
+    document.addEventListener('pointerdown', onClick, on);
     root.addEventListener('mouseleave', () => { if (mouse) { mouse.on = false; schedule(); } }, on);
     addEventListener('blur', () => { if (mouse) { mouse.on = false; schedule(); } }, on);
     addEventListener('scroll', () => { needFull = true; if (!raf) raf = requestAnimationFrame(tick); }, on);
     addEventListener('resize', () => { build(); draw(); }, on);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { needFull = true; schedule(); } }, on);
-    mqMotion.addEventListener && mqMotion.addEventListener('change', () => { pulses = []; sweep = null; mouse = null; mi = 0; needFull = true; draw(); schedule(); }, { signal: ac.signal });
+    mqMotion.addEventListener && mqMotion.addEventListener('change', () => { if (P) apply(P); }, { signal: ac.signal });
     new MutationObserver(() => { if (P) apply(P); }).observe(root, { attributes: true, attributeFilter: ['data-hf-fx', 'data-hf-quality'] });
+    // lights behind elements follow the layout as the page changes
+    let relayout = 0;
+    if ('ResizeObserver' in window) new ResizeObserver(() => {
+      if (!P || !(P.lights || []).some(l => l && l.target)) return;
+      clearTimeout(relayout); relayout = setTimeout(() => { resolveLights(); needFull = true; draw(); }, 120);
+    }).observe(document.body);
 
     return {
       apply,

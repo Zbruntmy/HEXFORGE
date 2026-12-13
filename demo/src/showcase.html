@@ -21,7 +21,7 @@
 
   <header class="top">
     <button class="iconbtn" data-hf-switch>⬢ Cobalt</button>
-    <div class="eyebrow">Design system · v1.0</div>
+    <div class="eyebrow">Design system · v1.1</div>
     <h1>HEXFORGE</h1>
     <div class="lbl">Hex Effects &amp; eXperience Framework Of Radiant Glowing Elements</div>
     <p class="lede">One look for every tool. This page shows the engine, the four starting presets and every component on the new tokens.</p>
@@ -40,6 +40,9 @@
       <div class="knob"><span class="lbl">Cover</span><div class="chips" data-knob="cover"><button class="chip on" data-v="strip">Top strip</button><button class="chip" data-v="full">Whole page</button></div></div>
       <div class="knob"><span class="lbl">Shape</span><div class="chips" data-knob="shape"><button class="chip on" data-v="hex-flat">Hex flat</button><button class="chip" data-v="hex-pointy">Hex pointy</button><button class="chip" data-v="square">Square</button><button class="chip" data-v="dots">Dots</button></div></div>
       <div class="knob"><span class="lbl">Strength</span><div class="chips" data-knob="strength"><button class="chip" data-v="0.6">Low</button><button class="chip on" data-v="1">Medium</button><button class="chip" data-v="1.6">High</button></div></div>
+      <div class="knob"><span class="lbl">Lighting</span><div class="chips" data-knob="lights"><button class="chip on" data-v="header">Header glow</button><button class="chip" data-v="edges">Edges lit</button><button class="chip" data-v="center">Center glow</button><button class="chip" data-v="cards">Cards lit</button><button class="chip" data-v="litedges">Lit edges</button></div></div>
+      <div class="knob"><span class="lbl">On click</span><div class="chips" data-knob="click"><button class="chip on" data-v="off">Off</button><button class="chip" data-v="flare">Flare</button><button class="chip" data-v="ripple">Ripple</button><button class="chip" data-v="burst">Burst</button></div></div>
+      <div class="knob"><span class="lbl">Extras</span><div class="chips" data-knob="extras"><button class="chip on" data-v="none">None</button><button class="chip" data-v="ripple">Ripples</button><button class="chip" data-v="trail">Cursor trail</button><button class="chip" data-v="breathe">Breathing</button></div></div>
       <div class="knob"><span class="lbl">Live effects</span><div class="chips" data-knob="fx"><button class="chip on" data-v="on">On</button><button class="chip" data-v="off">Off</button></div></div>
       <div class="knob"><span class="lbl">Quality</span><div class="chips" data-knob="quality"><button class="chip on" data-v="high">High def</button><button class="chip" data-v="low">Low def</button></div></div>
       <p class="note">These are runtime overrides on top of the preset. The full set of knobs comes with the tuning tool in Phase 2.</p>
@@ -135,10 +138,21 @@
   var sw = document.getElementById('swatches');
   SW.forEach(function(t){ var d=document.createElement('div'); d.className='sw'; d.innerHTML='<i style="background:var(--hf-'+t+')"></i><span>--hf-'+t+'</span>'; sw.appendChild(d); });
 
-  var state = { cover:'strip', shape:'hex-flat', strength:'1', fx:'on', quality:'high' };
+  var state = { cover:'strip', shape:'hex-flat', strength:'1', fx:'on', quality:'high', lights:'header', click:'off', extras:'none' };
+  function lightsFor(v){
+    var head = (H.preset(H.current()) || {}).lights; head = head && head[0] ? [head[0]] : [];
+    var band = function(e){ return { type:'band', edge:e, anchor:'screen', color:'accent', glow:{ size:220, alpha:.16 }, lift:{ size:180, amount:.14 } }; };
+    if (v === 'edges') return head.concat([band('left'), band('right')]);
+    if (v === 'center') return [{ type:'vignette', mode:'center', color:'glow', glow:{ size:.7, alpha:.18 }, lift:{ amount:.1 }, shade:{ alpha:.35, color:'#000000' } }];
+    if (v === 'cards') return head.concat([{ type:'spot', anchor:'page', target:'.card, .tile', color:'accent', glow:{ rx:260, ry:180, alpha:.14 }, lift:{ rx:220, ry:160, amount:.12 } }]);
+    if (v === 'litedges') return head.concat([{ type:'vignette', mode:'edges', color:'accent', glow:{ size:.45, alpha:.16 }, lift:{ amount:.14 } }]);
+    return null;
+  }
   function push(){
-    var sh = state.shape.split('-');
-    H.override({ strength: +state.strength, grid: { cover: state.cover, shape: sh[0], orient: sh[1] || 'flat' } });
+    var sh = state.shape.split('-'), o = { strength: +state.strength, grid: { cover: state.cover, shape: sh[0], orient: sh[1] || 'flat' },
+      fx: { click: { mode: state.click }, ripple: { on: state.extras === 'ripple' }, trail: { on: state.extras === 'trail' }, breathe: { on: state.extras === 'breathe' } } };
+    if (state.lights !== 'header') { H.override({}); o.lights = lightsFor(state.lights); }
+    H.override(o);
     document.documentElement.setAttribute('data-hf-fx', state.fx);
     document.documentElement.setAttribute('data-hf-quality', state.quality);
   }

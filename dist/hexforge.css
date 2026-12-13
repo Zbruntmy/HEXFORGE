@@ -1,5 +1,5 @@
 /* =====================================================================
-   HEXFORGE v1.0.0  ·  styles (hexforge.css)
+   HEXFORGE v1.1.0  ·  styles (hexforge.css)
    Hex Effects & eXperience Framework Of Radiant Glowing Elements
    Components grown from the COBALT kit, on --hf-* tokens. Preset token blocks
    are generated from presets/*.json by tools/build.py: edit those, not the blocks.
@@ -342,3 +342,9 @@ textarea.mono{font:500 .78rem/1.5 var(--hf-f-mono)}
   .card,.tile,.next,.steps>li,.table-wrap{break-inside:avoid}
   .wrap{padding:0;max-width:none}
 }
+
+/* ---------- Breathing backdrop (set by the engine when a preset turns it on) ---------- */
+@media (prefers-reduced-motion:no-preference){
+  @keyframes hf-breathe{0%,100%{opacity:1}50%{opacity:var(--hf-breathe-min,.65)}}
+}
+@media (prefers-reduced-motion:reduce){.hf-canvas{animation:none!important}}

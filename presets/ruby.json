@@ -53,6 +53,7 @@
   "lights": [
     {
       "type": "spot",
+      "anchor": "page",
       "x": 0.5,
       "y": -40,
       "color": "#7A1220",
@@ -101,6 +102,40 @@
       "peak": 0.34,
       "fill": 0.22,
       "ease": 0.12
+    },
+    "ripple": {
+      "on": false,
+      "every": [
+        7000,
+        14000
+      ],
+      "speed": 220,
+      "width": 36,
+      "reach": 420,
+      "peak": 0.32,
+      "fill": 0.16
+    },
+    "breathe": {
+      "on": false,
+      "period": 7000,
+      "depth": 0.35
+    },
+    "trail": {
+      "on": false,
+      "length": 700,
+      "radius": 46,
+      "peak": 0.3,
+      "fill": 0.2
+    },
+    "click": {
+      "mode": "off",
+      "peak": 0.6,
+      "fill": 0.35,
+      "duration": 900,
+      "radius": 70,
+      "speed": 320,
+      "width": 34,
+      "reach": 260
     }
   }
 }

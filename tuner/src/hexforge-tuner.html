@@ -154,7 +154,10 @@ let lib = copy(saved);              // working state
 let restored = false;
 try {
   const d = JSON.parse(localStorage.getItem(LS) || 'null');
-  if (d && d.lib && JSON.stringify(d.lib) !== JSON.stringify(saved)) { lib = d.lib; restored = true; }
+  if (d && d.lib && JSON.stringify(d.lib) !== JSON.stringify(saved)) {
+    lib = d.lib; for (const id in lib.presets) lib.presets[id] = merge(BUILTIN.cobalt, lib.presets[id]);   // fill in settings added since
+    restored = JSON.stringify(lib) !== JSON.stringify(saved);
+  }
 } catch (e) {}
 let cur = lib.order[0];
 
@@ -194,6 +197,7 @@ const R = (p, l, min, max, step, h, when) => ({ p, t: 'range', l, min, max, step
 const T = (p, l, when) => ({ p, t: 'toggle', l, when });
 const S = (p, l, o, when) => ({ p, t: 'select', l, o, when });
 const MS = (p, l, min, max, step) => ({ p, t: 'pair', l, min, max, step, unit: 's' });
+const fxc = p => (p.fx && p.fx.click && p.fx.click.mode) || 'off';
 const hexOnly = p => p.grid.shape === 'hex', dotsOnly = p => p.grid.shape === 'dots', notDots = p => p.grid.shape !== 'dots';
 const TOKENS = [['accent', 'Accent'], ['ink', 'Ink'], ['muted', 'Muted'], ['line', 'Line'], ['safe', 'Safe'], ['warn', 'Warn'], ['miss', 'Miss']];
 const TABS = [
@@ -222,6 +226,13 @@ const TABS = [
     { t: 'Pulses', f: [T('fx.pulses.on', 'On'), MS('fx.pulses.every', 'Every', 0.5, 20, 0.1), MS('fx.pulses.duration', 'Lasts', 0.3, 10, 0.1), R('fx.pulses.double', 'Pairs', 0, 1, 0.05, 'Chance a second hex joins in'), R('fx.pulses.peak', 'Brightness', 0, 1, 0.01), R('fx.pulses.fill', 'Fill', 0, 1, 0.01)] },
     { t: 'Pulse wave', f: [T('fx.sweep.on', 'On'), MS('fx.sweep.gap', 'Gap between', 1, 40, 0.5), R('fx.sweep.band', 'Band width', 20, 320, 5), R('fx.sweep.speed', 'Travel time', 1, 15, 0.1, 'Milliseconds per pixel of screen height: higher is slower'), R('fx.sweep.peak', 'Brightness', 0, 1, 0.01), R('fx.sweep.fill', 'Fill', 0, 1, 0.01)] },
     { t: 'Cursor glow', f: [T('fx.cursor.on', 'On'), R('fx.cursor.radius', 'Radius', 30, 400, 5), R('fx.cursor.peak', 'Brightness', 0, 1, 0.01), R('fx.cursor.fill', 'Fill', 0, 1, 0.01), R('fx.cursor.ease', 'Follow speed', 0.02, 0.6, 0.01)] },
+    { t: 'Cursor trail', f: [T('fx.trail.on', 'On'), R('fx.trail.length', 'Trail length (ms)', 150, 2500, 50), R('fx.trail.radius', 'Width', 10, 160, 2), R('fx.trail.peak', 'Brightness', 0, 1, 0.01), R('fx.trail.fill', 'Fill', 0, 1, 0.01)] },
+    { t: 'Ripple', f: [T('fx.ripple.on', 'On'), MS('fx.ripple.every', 'Every', 1, 60, 0.5), R('fx.ripple.speed', 'Speed (px/s)', 40, 800, 10), R('fx.ripple.width', 'Ring width', 8, 120, 2), R('fx.ripple.reach', 'Reach', 80, 1200, 10), R('fx.ripple.peak', 'Brightness', 0, 1, 0.01), R('fx.ripple.fill', 'Fill', 0, 1, 0.01)], note: 'Rings that spread out from a random spot in the strip.' },
+    { t: 'Breathing', f: [T('fx.breathe.on', 'On'), R('fx.breathe.period', 'One breath (ms)', 1500, 20000, 100), R('fx.breathe.depth', 'Depth', 0.05, 0.9, 0.01, 'How far the whole backdrop dims at the bottom of a breath')] },
+    { t: 'On click', f: [S('fx.click.mode', 'Effect', [['off', 'Off'], ['flare', 'Flare: the clicked hex'], ['ripple', 'Ripple: a ring from the click'], ['burst', 'Burst: the hex and its neighbors']]),
+      R('fx.click.peak', 'Brightness', 0, 1, 0.01, null, p => fxc(p) !== 'off'), R('fx.click.fill', 'Fill', 0, 1, 0.01, null, p => fxc(p) !== 'off'),
+      R('fx.click.duration', 'Lasts (ms)', 200, 3000, 50, null, p => fxc(p) === 'flare' || fxc(p) === 'burst'), R('fx.click.radius', 'Burst size', 20, 240, 5, null, p => fxc(p) === 'burst'),
+      R('fx.click.speed', 'Ring speed (px/s)', 60, 1000, 10, null, p => fxc(p) === 'ripple'), R('fx.click.width', 'Ring width', 8, 120, 2, null, p => fxc(p) === 'ripple'), R('fx.click.reach', 'Ring reach', 60, 900, 10, null, p => fxc(p) === 'ripple')] },
   ] },
   { id: 'adv', label: 'Advanced', secs: [
     { t: 'Fonts', f: [{ p: 'fonts.display', t: 'text', l: 'Headings' }, { p: 'fonts.body', t: 'text', l: 'Body' }, { p: 'fonts.mono', t: 'text', l: 'Labels' }], note: 'Font stacks. Inter, Barlow Semi Condensed and JetBrains Mono are embedded; anything else needs to be on the computer or falls back.' },
@@ -330,23 +341,56 @@ function updateContrast() {
   }).join('') + '<p class="note">Needs 4.5:1 for normal text, 3:1 for large text and controls.</p>';
 }
 
+const LIGHT_COLORS = [['glow', 'Header glow'], ['accent', 'Accent'], ['safe', 'Safe'], ['warn', 'Warn'], ['miss', 'Miss'], ['ink', 'Text']];
+const NEW_LIGHT = {
+  spot: () => ({ type: 'spot', anchor: 'page', x: 0.5, y: 300, color: 'accent', glow: { rx: 420, ry: 260, alpha: 0.18 }, lift: { rx: 320, ry: 260, amount: 0.12 } }),
+  band: () => ({ type: 'band', edge: 'left', anchor: 'screen', color: 'accent', glow: { size: 220, alpha: 0.16 }, lift: { size: 180, amount: 0.14 } }),
+  vignette: () => ({ type: 'vignette', mode: 'center', color: 'glow', glow: { size: 0.7, alpha: 0.18 }, lift: { amount: 0.1 }, shade: { alpha: 0.35, color: '#000000' } }),
+};
+const HEADER = () => copy((BUILTIN[cur] || BUILTIN.cobalt).lights[0]);
+const SETUPS = [
+  ['Header glow', 'The COBALT look: one spot under the header.', () => [HEADER()]],
+  ['Edges lit', 'Bands down both sides, all the way down the page.', () => [HEADER(), Object.assign(NEW_LIGHT.band(), { edge: 'left' }), Object.assign(NEW_LIGHT.band(), { edge: 'right' })]],
+  ['Center glow', 'Bright middle, dark edges.', () => [NEW_LIGHT.vignette()]],
+  ['Cards lit', 'A spot behind every card and tile.', () => [HEADER(), Object.assign(NEW_LIGHT.spot(), { target: '.card, .tile', color: 'accent', glow: { rx: 260, ry: 180, alpha: 0.14 }, lift: { rx: 220, ry: 160, amount: 0.12 } })]],
+  ['Lit edges', 'Glow around the screen edges, calm middle.', () => [HEADER(), Object.assign(NEW_LIGHT.vignette(), { mode: 'edges', color: 'accent', glow: { size: 0.45, alpha: 0.16 }, lift: { amount: 0.14 } })]],
+  ['No lights', 'Just the grid.', () => []],
+];
+function lightFields(l) {
+  const C2 = (p, l2) => ({ p, t: 'tokcolor', l: l2, o: LIGHT_COLORS });
+  if (l.type === 'band') return [S('edge', 'Edge', [['top', 'Top'], ['bottom', 'Bottom'], ['left', 'Left'], ['right', 'Right']]), S('anchor', 'Moves with', [['screen', 'The screen (fixed)'], ['page', 'The page (scrolls)']]), C2('color', 'Color'),
+    R('glow.alpha', 'Glow strength', 0, 0.8, 0.01), R('glow.size', 'Glow depth (px)', 20, 900, 10), R('lift.amount', 'Grid lift', 0, 0.8, 0.01, 'How much it brightens the grid lines under it'), R('lift.size', 'Lift depth (px)', 20, 900, 10)];
+  if (l.type === 'vignette') return [S('mode', 'Style', [['center', 'Bright middle, dark edges'], ['edges', 'Lit edges, calm middle']]), C2('color', 'Color'),
+    R('glow.alpha', 'Glow strength', 0, 0.8, 0.01), R('glow.size', 'Size', 0.1, 1.2, 0.01, 'How far the light reaches, as a share of the screen'), R('lift.amount', 'Grid lift', 0, 0.8, 0.01),
+    R('shade.alpha', 'Edge shade', 0, 0.9, 0.01, 'How dark the edges get (bright-middle style only)')];
+  return [S('anchor', 'Moves with', [['page', 'The page (scrolls)'], ['screen', 'The screen (fixed)']]), { p: 'target', t: 'text', l: 'Behind elements', h: 'Optional CSS selector, e.g. .card or .tile. One spot behind each match (up to 24). Leave empty for one spot placed below.' },
+    R('x', 'Across', 0, 1, 0.01, '0 is the left edge, 1 the right'), R('y', 'Down (px)', -400, 1600, 10, 'From the top of the page (or the screen)'), C2('color', 'Color'),
+    R('glow.alpha', 'Glow strength', 0, 0.8, 0.01), R('glow.rx', 'Glow width', 40, 1600, 10), R('glow.ry', 'Glow height', 40, 1200, 10),
+    R('lift.amount', 'Grid lift', 0, 0.8, 0.01, 'How much it brightens the grid lines under it'), R('lift.rx', 'Lift width', 40, 1600, 10), R('lift.ry', 'Lift height', 40, 1200, 10)];
+}
 function lightsEditor() {
   const w = document.createElement('div'); w.style.display = 'grid'; w.style.gap = '10px';
   const p = P(); if (!Array.isArray(p.lights)) p.lights = [];
-  p.lights.forEach((l, i) => {
+  const setups = document.createElement('div'); setups.className = 'light';
+  setups.innerHTML = '<b>Quick setups</b><p class="note">Replace this preset\'s lights with a starting point, then tune below.</p><div class="chips">' +
+    SETUPS.map((x, i) => '<button class="chip" data-setup="' + i + '" title="' + esc(x[1]) + '">' + esc(x[0]) + '</button>').join('') + '</div>';
+  setups.querySelectorAll('[data-setup]').forEach(b => b.onclick = () => { const x = SETUPS[+b.dataset.setup]; P().lights = x[2](); changed(); renderTab(); say('Lights set to ' + x[0].toLowerCase() + '.'); });
+  w.appendChild(setups);
+  const NAMES = { spot: 'Spot', band: 'Band', vignette: 'Vignette' };
+  p.lights.forEach((raw, i) => {
+    const l = merge(NEW_LIGHT[raw.type] ? NEW_LIGHT[raw.type]() : {}, raw); p.lights[i] = l;
     const box = document.createElement('div'); box.className = 'light';
-    box.innerHTML = '<div class="row" style="justify-content:space-between"><b>Spot light ' + (i + 1) + '</b><button class="linkbtn" data-rm="' + i + '">Remove</button></div>';
-    const setL = (path, v) => { set(l, path, v); changed(); };
-    [R('x', 'Across', 0, 1, 0.01, '0 is the left edge, 1 the right'), R('y', 'Down (px)', -400, 1600, 10, 'From the top of the page'),
-      { p: 'color', t: 'tokcolor', l: 'Color', o: [['glow', 'Header glow'], ['accent', 'Accent'], ['safe', 'Safe'], ['warn', 'Warn'], ['miss', 'Miss']] },
-      R('glow.alpha', 'Glow strength', 0, 0.8, 0.01), R('glow.rx', 'Glow width', 40, 1600, 10), R('glow.ry', 'Glow height', 40, 1200, 10),
-      R('lift.amount', 'Grid lift', 0, 0.8, 0.01, 'How much it brightens the grid lines under it'), R('lift.rx', 'Lift width', 40, 1600, 10), R('lift.ry', 'Lift height', 40, 1200, 10)]
-      .forEach(f => box.appendChild(field(f, l, (pp, v) => setL(pp, v))));
+    box.innerHTML = '<div class="row" style="justify-content:space-between"><b>' + (NAMES[l.type] || l.type) + ' light ' + (i + 1) + '</b><button class="linkbtn" data-rm="' + i + '">Remove</button></div>';
+    lightFields(l).forEach(f => {
+      if (f.p === 'target' && l.target == null) l.target = '';
+      if ((f.p === 'x' || f.p === 'y') && l.target) return;   // placed by its elements instead
+      box.appendChild(field(f, l, (pp, v) => { set(l, pp, pp === 'target' ? String(v).trim() : v); if (pp === 'target' && !l.target) delete l.target; changed(); if (pp === 'mode') renderTab(); }));
+    });
     w.appendChild(box);
   });
   const add = document.createElement('div'); add.className = 'row';
-  add.innerHTML = '<button class="btn sm">Add spot light</button><span class="note">Bands, vignettes and mood lights arrive in Phase 3.</span>';
-  add.querySelector('button').onclick = () => { P().lights.push({ type: 'spot', x: 0.5, y: 300, color: 'accent', glow: { rx: 420, ry: 260, alpha: 0.18 }, lift: { rx: 320, ry: 260, amount: 0.12 } }); changed(); renderTab(); };
+  add.innerHTML = '<button class="btn sm" data-add="spot">Add spot</button><button class="btn sm" data-add="band">Add band</button><button class="btn sm" data-add="vignette">Add vignette</button>';
+  add.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { P().lights.push(NEW_LIGHT[b.dataset.add]()); changed(); renderTab(); });
   w.appendChild(add);
   w.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { P().lights.splice(+b.dataset.rm, 1); changed(); renderTab(); });
   return w;

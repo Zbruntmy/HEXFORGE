@@ -29,6 +29,18 @@ Then use the COBALT kit's markup (`.wrap`, `header.top`, `.btn`, `.card`, `.tile
 | `data-hf-remember="off"` | Don't save the chosen preset |
 | `data-hf-watermark` | Faint logo bottom right (`<svg data-hf-logo>` for your own) |
 
+## Lights and effects (v1.1)
+
+A preset's `lights` list takes any mix of:
+
+- **spot**: a glow at a point (`anchor` page or screen), or one behind every element matching `target` (a CSS selector, e.g. `.card, .tile`)
+- **band**: a glow along an edge (`top`, `bottom`, `left`, `right`), fixed to the screen or scrolling with the page
+- **vignette**: bright middle with dark edges (`center`), or lit edges with a calm middle (`edges`)
+
+Each light has a `glow` (painted colour) and a `lift` (how much it brightens the grid lines under it).
+
+Effects in `fx`: pulses, sweep (pulse wave), cursor glow, cursor trail, ripple, breathing, and on-click flare / ripple / burst. The new ones are off in the built-in presets: turn them on in the tuner. Reduced-motion settings turn every effect off.
+
 Page-only presets and overrides go in `<script type="application/json" id="hf-config">` before the engine. See the header of `src/hexforge.engine.js`.
 
 ## Tuner

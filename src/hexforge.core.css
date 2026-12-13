@@ -231,3 +231,9 @@ textarea.mono{font:500 .78rem/1.5 var(--hf-f-mono)}
   .card,.tile,.next,.steps>li,.table-wrap{break-inside:avoid}
   .wrap{padding:0;max-width:none}
 }
+
+/* ---------- Breathing backdrop (set by the engine when a preset turns it on) ---------- */
+@media (prefers-reduced-motion:no-preference){
+  @keyframes hf-breathe{0%,100%{opacity:1}50%{opacity:var(--hf-breathe-min,.65)}}
+}
+@media (prefers-reduced-motion:reduce){.hf-canvas{animation:none!important}}
