@@ -1,0 +1,596 @@
+<!doctype html>
+<html lang="en" data-hf-preset="cobalt" data-hf-presets="cobalt,light" data-hf-fx="off" data-hf-remember="off">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HEXFORGE Tuner</title>
+<meta name="claude:search" content="The HEXFORGE tuner: a style editor for a glowing honeycomb design system. Pick a preset, adjust colors, grid shape and size, lights and live effects with sliders, and watch live previews of sample pages side by side. Saves presets into its own file or exports them as JSON. A theme editor or design token studio.">
+<!--@@HEXFORGE@@-->
+<script type="application/json" id="hf-tuner-library">{"order":[],"presets":{}}</script>
+<style>
+  body{overflow:hidden}
+  .app{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);height:100vh;height:100dvh}
+  .panel{display:grid;grid-template-rows:auto auto minmax(0,1fr);border-right:1px solid var(--hf-line);background:color-mix(in srgb,var(--hf-bg) 88%,transparent);min-height:0}
+  .phead{padding:16px 16px 12px;display:grid;gap:10px;border-bottom:1px solid var(--hf-line)}
+  .brand{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+  .brand h1{font:700 1.5rem/1 var(--hf-f-display);letter-spacing:.02em;margin:0}
+  .presetrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+  .tabs{padding:10px 16px;border-bottom:1px solid var(--hf-line);gap:6px}
+  .tabs .chip{padding:6px 10px}
+  .pbody{overflow:auto;padding:14px 16px 40px;display:grid;gap:14px;align-content:start}
+  .sec{border:1px solid var(--hf-line);border-radius:var(--hf-r-lg);background:var(--hf-surface);padding:12px 12px 14px;display:grid;gap:10px}
+  .sec>header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .sec h2{font:600 1rem/1.1 var(--hf-f-display);letter-spacing:.03em;margin:0}
+  .f{display:grid;grid-template-columns:7.2rem minmax(0,1fr);gap:8px;align-items:center}
+  .f>label{font-size:.8rem;color:var(--hf-muted);line-height:1.2}
+  .f small{grid-column:2;color:var(--hf-muted);font-size:.72rem;margin-top:-4px}
+  .ctl{display:flex;gap:8px;align-items:center;min-width:0}
+  .ctl input[type=range]{flex:1;min-width:0;accent-color:var(--hf-accent)}
+  .ctl output{font:500 .72rem var(--hf-f-mono);color:var(--hf-ink);min-width:3.6em;text-align:right}
+  .ctl input[type=color]{width:34px;height:30px;padding:0;border:1px solid var(--hf-line);border-radius:6px;background:none;flex:none;cursor:pointer}
+  .ctl input[type=text],.ctl input[type=number],.ctl select{padding:6px 8px;font-size:.82rem;min-width:0;width:100%}
+  .ctl input.hex{font-family:var(--hf-f-mono);font-size:.76rem}
+  .ctl .pair{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:center;width:100%}
+  .sw2{display:flex;align-items:center;gap:6px}
+  .light{border:1px dashed var(--hf-line);border-radius:var(--hf-r);padding:10px;display:grid;gap:8px}
+  .cr{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;font-size:.8rem}
+  .cr i{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid var(--hf-line);vertical-align:-1px;margin-right:2px}
+  .stagewrap{display:grid;grid-template-rows:auto minmax(0,1fr);min-width:0;min-height:0}
+  .toolbar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--hf-line)}
+  .tgroup{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .tgroup>.lbl{margin-right:2px}
+  .stage{display:flex;gap:14px;padding:14px;min-height:0;overflow:auto;justify-content:center}
+  .frame{flex:1 1 0;min-width:0;display:grid;grid-template-rows:auto minmax(0,1fr);gap:6px;margin:0;max-width:1400px}
+  .stage.phone .frame{flex:0 0 392px;max-width:392px}
+  .frame figcaption{display:flex;justify-content:space-between;gap:8px}
+  .frame iframe{width:100%;height:100%;min-height:420px;border:1px solid var(--hf-line);border-radius:var(--hf-r-lg);background:#000}
+  .modal[hidden]{display:none}
+  #cmpSel{width:auto;max-width:14rem;padding:5px 8px;font-size:.8rem}
+  .modal .box{max-width:720px;max-height:90vh;overflow:auto}
+  .modal textarea{min-height:240px}
+  .status{min-height:1.2em}
+  .banner{background:var(--hf-warn-soft);color:var(--hf-ink);border:1px solid var(--hf-warn);border-radius:var(--hf-r);padding:8px 10px;font-size:.8rem;display:flex;gap:8px;align-items:center;justify-content:space-between}
+  .banner[hidden]{display:none}
+  @media (max-width:860px){
+    body{overflow:auto}
+    .app{grid-template-columns:1fr;height:auto}
+    .panel{border-right:0;border-bottom:1px solid var(--hf-line)}
+    .pbody{max-height:none;overflow:visible}
+    .stage{height:78vh}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="panel" aria-label="Preset settings">
+    <div class="phead">
+      <div class="brand">
+        <h1>HEXFORGE <span class="lbl">Tuner</span></h1>
+        <button class="iconbtn" data-hf-switch title="Tuner's own look">⬢ Cobalt</button>
+      </div>
+      <div class="presetrow">
+        <select id="presetSel" aria-label="Preset to edit"></select>
+        <span class="pill" id="dirtyPill" hidden>Unsaved</span>
+      </div>
+      <div class="row">
+        <button class="btn sm" id="bNew" title="Copy this preset as a new one">Duplicate</button>
+        <button class="btn sm ghost" id="bUndo" title="Undo (Ctrl+Z)">Undo</button>
+        <button class="btn sm ghost" id="bRedo" title="Redo (Ctrl+Shift+Z)">Redo</button>
+        <button class="btn sm ghost" id="bRevert" title="Back to the last saved version">Revert</button>
+        <button class="btn sm miss" id="bDel">Delete</button>
+      </div>
+      <div class="row">
+        <button class="btn sm primary" id="bSave" title="Download this tuner with your presets saved inside it">Save file</button>
+        <button class="btn sm" id="bExport">Export</button>
+        <button class="btn sm" id="bImport">Import</button>
+      </div>
+      <div class="banner" id="restoreBanner" hidden><span>Restored unsaved changes from last time.</span><button class="linkbtn" id="bDiscard">Discard them</button></div>
+      <div class="note status" id="status" role="status"></div>
+    </div>
+    <nav class="chips tabs" id="tabs" role="tablist" aria-label="Setting groups"></nav>
+    <div class="pbody" id="tabBody"></div>
+  </aside>
+
+  <main class="stagewrap">
+    <div class="toolbar">
+      <div class="tgroup"><span class="lbl">Page</span><span class="chips" id="pageChips"></span></div>
+      <div class="tgroup"><span class="lbl">Width</span><span class="chips" id="widthChips"><button class="chip on" data-v="desktop">Desktop</button><button class="chip" data-v="phone">Phone</button></span></div>
+      <div class="tgroup"><span class="lbl">Compare</span><span class="chips" id="cmpChips"><button class="chip on" data-v="off">Off</button><button class="chip" data-v="on">A/B</button></span><select id="cmpSel" aria-label="Compare with" hidden></select></div>
+      <div class="tgroup"><span class="lbl">Script mode</span><span class="chips" id="modeChips"><button class="chip on" data-v="page">Page</button><button class="chip" data-v="over">Over</button></span></div>
+      <div class="tgroup"><span class="pill" id="fps" title="Frames per second in the preview. Under ~45 means a setting is too heavy.">— fps</span></div>
+    </div>
+    <div class="stage" id="stage"></div>
+  </main>
+</div>
+
+<div class="modal" id="dlg" hidden role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
+  <div class="box">
+    <div class="row" style="justify-content:space-between"><h3 id="dlgTitle" style="margin:0">Export</h3><button class="btn sm ghost" id="dlgClose">Close</button></div>
+    <div class="chips" id="dlgTabs"></div>
+    <p class="note" id="dlgNote"></p>
+    <textarea class="mono" id="dlgText" spellcheck="false"></textarea>
+    <div class="row" id="dlgActions"></div>
+  </div>
+</div>
+
+<script>
+{
+/* HEXFORGE Tuner. The page's source is captured first, before anything changes it, so "Save file"
+   can write the tuner back out with the preset library baked into #hf-tuner-library. */
+const SOURCE = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+const HTML_TAG = '<html lang="en" data-hf-preset="cobalt" data-hf-presets="cobalt,light" data-hf-fx="off" data-hf-remember="off">';
+const H = window.HEXFORGE;
+const $ = id => document.getElementById(id);
+const copy = v => JSON.parse(JSON.stringify(v));
+const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+const merge = (a, b) => { const o = Object.assign({}, a); for (const k in b) o[k] = isObj(b[k]) && isObj(a[k]) ? merge(a[k], b[k]) : copy(b[k]); return o; };
+const safeJSON = v => JSON.stringify(v).replace(/</g, '\\u003c');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const LS = 'hexforge.tuner.draft';
+
+// ---------- library ----------
+const BUILTIN = H.builtIn();
+const BUILTIN_ORDER = H.list().length ? Object.keys(BUILTIN) : [];
+let fileLib = { order: [], presets: {} };
+try { fileLib = JSON.parse($('hf-tuner-library').textContent || '{}'); } catch (e) {}
+function baseLibrary() {
+  const presets = {};
+  for (const id of BUILTIN_ORDER) presets[id] = copy(BUILTIN[id]);
+  for (const id in fileLib.presets || {}) presets[id] = merge(BUILTIN.cobalt, fileLib.presets[id]);
+  const order = (fileLib.order && fileLib.order.length ? fileLib.order : BUILTIN_ORDER).filter(id => presets[id]);
+  for (const id in presets) if (order.indexOf(id) < 0) order.push(id);
+  return { order, presets };
+}
+let saved = baseLibrary();          // last saved state (file)
+let lib = copy(saved);              // working state
+let restored = false;
+try {
+  const d = JSON.parse(localStorage.getItem(LS) || 'null');
+  if (d && d.lib && JSON.stringify(d.lib) !== JSON.stringify(saved)) { lib = d.lib; restored = true; }
+} catch (e) {}
+let cur = lib.order[0];
+
+// ---------- history ----------
+let past = [], future = [], histTimer = 0, histBase = JSON.stringify(lib);
+function remember() {   // group a burst of slider moves into one undo step
+  clearTimeout(histTimer);
+  histTimer = setTimeout(() => {
+    const now = JSON.stringify(lib);
+    if (now !== histBase) { past.push(histBase); if (past.length > 100) past.shift(); future = []; histBase = now; }
+  }, 350);
+}
+function undo() { clearTimeout(histTimer); const now = JSON.stringify(lib); if (now !== histBase) { past.push(histBase); histBase = now; } if (!past.length) return; future.push(histBase); histBase = past.pop(); lib = JSON.parse(histBase); afterLoad(); }
+function redo() { if (!future.length) return; past.push(histBase); histBase = future.pop(); lib = JSON.parse(histBase); afterLoad(); }
+function afterLoad() { if (!lib.presets[cur]) cur = lib.order[0]; renderPresetSel(); renderTab(); pushAll(); changed(true); }
+
+// ---------- paths ----------
+function get(o, p) { return p.split('.').reduce((a, k) => (a == null ? a : a[k]), o); }
+function set(o, p, v) { const ks = p.split('.'); let t = o; ks.slice(0, -1).forEach(k => { if (!isObj(t[k])) t[k] = {}; t = t[k]; }); t[ks[ks.length - 1]] = v; }
+const P = () => lib.presets[cur];
+function baseline(id) { return saved.presets[id] || BUILTIN[id] || BUILTIN.cobalt; }
+
+// ---------- color helpers ----------
+function toRGB(c) {
+  c = String(c || '').trim();
+  if (c[0] === '#') { let h = c.slice(1); if (h.length === 3) h = h.replace(/./g, '$&$&'); const n = parseInt(h.slice(0, 6), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255, 1]; }
+  const m = c.match(/[\d.]+/g); if (!m) return [0, 0, 0, 1];
+  return [+m[0], +m[1], +m[2], m[3] == null ? 1 : +m[3]];
+}
+const hex = c => '#' + toRGB(c).slice(0, 3).map(v => Math.round(v).toString(16).padStart(2, '0')).join('').toUpperCase();
+function lum(c) { const v = toRGB(c).slice(0, 3).map(x => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; }
+function ratio(a, b) { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+
+// ---------- the knobs ----------
+const C = (p, l) => ({ p, t: 'color', l });
+const R = (p, l, min, max, step, h, when) => ({ p, t: 'range', l, min, max, step, h, when });
+const T = (p, l, when) => ({ p, t: 'toggle', l, when });
+const S = (p, l, o, when) => ({ p, t: 'select', l, o, when });
+const MS = (p, l, min, max, step) => ({ p, t: 'pair', l, min, max, step, unit: 's' });
+const hexOnly = p => p.grid.shape === 'hex', dotsOnly = p => p.grid.shape === 'dots', notDots = p => p.grid.shape !== 'dots';
+const TOKENS = [['accent', 'Accent'], ['ink', 'Ink'], ['muted', 'Muted'], ['line', 'Line'], ['safe', 'Safe'], ['warn', 'Warn'], ['miss', 'Miss']];
+const TABS = [
+  { id: 'basic', label: 'Basic', secs: [
+    { t: 'Preset', f: [{ p: 'name', t: 'text', l: 'Name' }, S('icon', 'Button icon', [['⬢', '⬢ Hex'], ['☀', '☀ Sun'], ['◆', '◆ Diamond'], ['●', '● Dot'], ['▲', '▲ Triangle']]), S('scheme', 'Scheme', [['dark', 'Dark'], ['light', 'Light']])] },
+    { t: 'Brightness', f: [R('strength', 'Strength', 0, 3, 0.05, 'Scales the grid, lights and effects together'), R('boost', 'Color boost', 0.3, 2, 0.05, 'Evens out how bright different colors look (Ruby needs 1.25)'), R('grid.opacity', 'Grid lines', 0, 0.5, 0.005), R('grid.fullOpacity', 'Whole-page lines', 0, 0.3, 0.005)] },
+    { t: 'Key colors', f: [C('colors.accent', 'Accent'), C('colors.bg', 'Background'), C('colors.surface', 'Cards'), C('colors.ink', 'Text'), C('colors.muted', 'Quiet text')], contrast: true },
+  ] },
+  { id: 'colors', label: 'Colors', secs: [
+    { t: 'Surfaces and text', f: [C('colors.bg', 'Background'), C('colors.surface', 'Cards'), C('colors.surface2', 'Raised'), C('colors.ink', 'Text'), C('colors.muted', 'Quiet text'), C('colors.line', 'Lines')] },
+    { t: 'Accent and status', f: [C('colors.accent', 'Accent'), C('colors.accentInk', 'Text on accent'), C('colors.safe', 'Safe'), C('colors.miss', 'Miss'), C('colors.warn', 'Warn')] },
+    { t: 'Glows', f: [{ p: 'colors.glowSoft', t: 'rgba', l: 'Header glow' }, { p: 'colors.glowRing', t: 'rgba', l: 'Focus ring' }, { p: 'colors.glowMark', t: 'rgba', l: 'Mark glow' }] },
+    { t: 'Soft tints', f: [R('soft.accent', 'Accent', 0, 0.4, 0.01), R('soft.safe', 'Safe', 0, 0.4, 0.01), R('soft.miss', 'Miss', 0, 0.4, 0.01), R('soft.warn', 'Warn', 0, 0.4, 0.01)] },
+    { t: 'Contrast check', f: [], contrast: true },
+  ] },
+  { id: 'grid', label: 'Grid', secs: [
+    { t: 'Shape', f: [S('grid.shape', 'Shape', [['hex', 'Hexagon'], ['square', 'Square'], ['dots', 'Dots']]), S('grid.orient', 'Hex direction', [['flat', 'Flat top'], ['pointy', 'Pointy top']], hexOnly),
+      R('grid.size', 'Cell size', 6, 48, 1), R('grid.gap', 'Gap', 0, 16, 0.5, 'Space between cells', notDots), R('grid.dot', 'Dot size', 0.5, 6, 0.1, null, dotsOnly), R('grid.dotBoost', 'Dot brightness', 1, 6, 0.1, null, dotsOnly)] },
+    { t: 'Lines', f: [S('grid.style', 'Style', [['outline', 'Outline'], ['fill', 'Filled'], ['both', 'Both']], notDots), R('grid.lineWidth', 'Line width', 0.3, 3, 0.05, null, notDots), R('grid.fillAlpha', 'Fill amount', 0, 1, 0.05, null, notDots),
+      { p: 'grid.color', t: 'tokcolor', l: 'Grid color' }] },
+    { t: 'Coverage', f: [S('grid.cover', 'Cover', [['strip', 'Top strip'], ['full', 'Whole page']]), R('grid.strip', 'Strip height', 160, 1400, 10), R('grid.fadeStart', 'Grid fade starts', 0, 0.95, 0.05, 'Share of the strip before the grid fades'), R('grid.fxFadeStart', 'Effects fade starts', 0, 0.95, 0.05)] },
+  ] },
+  { id: 'light', label: 'Lighting', secs: [{ t: 'Lights', f: [], lights: true }] },
+  { id: 'fx', label: 'Effects', secs: [
+    { t: 'Live effects', f: [T('fx.enabled', 'All effects')] },
+    { t: 'Pulses', f: [T('fx.pulses.on', 'On'), MS('fx.pulses.every', 'Every', 0.5, 20, 0.1), MS('fx.pulses.duration', 'Lasts', 0.3, 10, 0.1), R('fx.pulses.double', 'Pairs', 0, 1, 0.05, 'Chance a second hex joins in'), R('fx.pulses.peak', 'Brightness', 0, 1, 0.01), R('fx.pulses.fill', 'Fill', 0, 1, 0.01)] },
+    { t: 'Pulse wave', f: [T('fx.sweep.on', 'On'), MS('fx.sweep.gap', 'Gap between', 1, 40, 0.5), R('fx.sweep.band', 'Band width', 20, 320, 5), R('fx.sweep.speed', 'Travel time', 1, 15, 0.1, 'Milliseconds per pixel of screen height: higher is slower'), R('fx.sweep.peak', 'Brightness', 0, 1, 0.01), R('fx.sweep.fill', 'Fill', 0, 1, 0.01)] },
+    { t: 'Cursor glow', f: [T('fx.cursor.on', 'On'), R('fx.cursor.radius', 'Radius', 30, 400, 5), R('fx.cursor.peak', 'Brightness', 0, 1, 0.01), R('fx.cursor.fill', 'Fill', 0, 1, 0.01), R('fx.cursor.ease', 'Follow speed', 0.02, 0.6, 0.01)] },
+  ] },
+  { id: 'adv', label: 'Advanced', secs: [
+    { t: 'Fonts', f: [{ p: 'fonts.display', t: 'text', l: 'Headings' }, { p: 'fonts.body', t: 'text', l: 'Body' }, { p: 'fonts.mono', t: 'text', l: 'Labels' }], note: 'Font stacks. Inter, Barlow Semi Condensed and JetBrains Mono are embedded; anything else needs to be on the computer or falls back.' },
+    { t: 'Preset JSON', f: [], json: true },
+  ] },
+];
+let tab = 'basic';
+
+// ---------- rendering the panel ----------
+function renderTabs() {
+  $('tabs').innerHTML = TABS.map(t => '<button class="chip' + (t.id === tab ? ' on' : '') + '" role="tab" aria-selected="' + (t.id === tab) + '" data-tab="' + t.id + '">' + t.label + '</button>').join('');
+}
+function renderTab() {
+  renderTabs();
+  const body = $('tabBody'); body.innerHTML = '';
+  const t = TABS.find(x => x.id === tab);
+  t.secs.forEach((s, si) => {
+    const sec = document.createElement('section'); sec.className = 'sec';
+    sec.innerHTML = '<header><h2>' + esc(s.t) + '</h2>' + (s.json ? '' : '<button class="linkbtn" data-reset="' + si + '">Reset</button>') + '</header>';
+    if (s.note) { const n = document.createElement('p'); n.className = 'note'; n.textContent = s.note; sec.appendChild(n); }
+    s.f.forEach(f => { if (!f.when || f.when(P())) sec.appendChild(field(f)); });
+    if (s.contrast) { const c = document.createElement('div'); c.className = 'contrast'; sec.appendChild(c); }
+    if (s.lights) sec.appendChild(lightsEditor());
+    if (s.json) sec.appendChild(jsonEditor());
+    body.appendChild(sec);
+  });
+  body.querySelectorAll('[data-reset]').forEach(b => b.onclick = () => resetSection(t.secs[+b.dataset.reset]));
+  updateContrast();
+}
+function fmt(v, step) { const d = step < 0.01 ? 3 : step < 0.1 ? 2 : step < 1 ? 1 : 0; return (+v).toFixed(d); }
+function field(f, obj, onSet) {
+  obj = obj || P();
+  const setV = onSet || ((p, v, re) => { set(P(), p, v); changed(); if (re) renderTab(); });
+  const v = get(obj, f.p);
+  const w = document.createElement('div'); w.className = 'f';
+  const id = 'f-' + Math.random().toString(36).slice(2, 8);
+  w.innerHTML = '<label for="' + id + '">' + esc(f.l) + '</label><div class="ctl"></div>' + (f.h ? '<small>' + esc(f.h) + '</small>' : '');
+  const ctl = w.querySelector('.ctl');
+  if (f.t === 'range') {
+    ctl.innerHTML = '<input type="range" id="' + id + '" min="' + f.min + '" max="' + f.max + '" step="' + f.step + '"><output></output>';
+    const r = ctl.querySelector('input'), o = ctl.querySelector('output');
+    r.value = v; o.textContent = fmt(v, f.step);
+    r.oninput = () => { o.textContent = fmt(r.value, f.step); setV(f.p, +r.value); };
+  } else if (f.t === 'color') {
+    ctl.innerHTML = '<input type="color" id="' + id + '"><input type="text" class="hex" spellcheck="false" aria-label="' + esc(f.l) + ' value">';
+    const c = ctl.querySelector('[type=color]'), t = ctl.querySelector('.hex');
+    c.value = hex(v).toLowerCase(); t.value = v;
+    c.oninput = () => { t.value = c.value.toUpperCase(); setV(f.p, t.value); };
+    t.onchange = () => { if (CSS.supports('color', t.value)) { c.value = hex(t.value).toLowerCase(); setV(f.p, t.value.trim()); } else t.value = get(obj, f.p); };
+  } else if (f.t === 'rgba') {
+    const rgb = toRGB(v);
+    ctl.innerHTML = '<input type="color" id="' + id + '"><input type="range" min="0" max="1" step="0.01" aria-label="' + esc(f.l) + ' strength"><output></output>';
+    const c = ctl.querySelector('[type=color]'), a = ctl.querySelector('[type=range]'), o = ctl.querySelector('output');
+    c.value = hex(v).toLowerCase(); a.value = rgb[3]; o.textContent = (+rgb[3]).toFixed(2);
+    const put = () => { const x = toRGB(c.value); o.textContent = (+a.value).toFixed(2); setV(f.p, 'rgba(' + x[0] + ',' + x[1] + ',' + x[2] + ',' + (+a.value).toFixed(2) + ')'); };
+    c.oninput = put; a.oninput = put;
+  } else if (f.t === 'tokcolor') {
+    const opts = f.o || TOKENS, isTok = opts.some(x => x[0] === v);
+    ctl.innerHTML = '<select id="' + id + '">' + opts.map(x => '<option value="' + x[0] + '">' + x[1] + '</option>').join('') + '<option value="custom">Custom</option></select><input type="color" aria-label="Custom color">';
+    const s = ctl.querySelector('select'), c = ctl.querySelector('[type=color]');
+    s.value = isTok ? v : 'custom'; c.hidden = isTok; c.value = isTok ? '#1e6fd9' : hex(v).toLowerCase();
+    s.onchange = () => { c.hidden = s.value !== 'custom'; setV(f.p, s.value === 'custom' ? c.value.toUpperCase() : s.value); };
+    c.oninput = () => setV(f.p, c.value.toUpperCase());
+  } else if (f.t === 'select') {
+    ctl.innerHTML = '<select id="' + id + '">' + f.o.map(x => '<option value="' + esc(x[0]) + '">' + esc(x[1]) + '</option>').join('') + '</select>';
+    const s = ctl.querySelector('select'); s.value = v;
+    s.onchange = () => setV(f.p, s.value, true);
+  } else if (f.t === 'toggle') {
+    ctl.innerHTML = '<button type="button" class="toggle" id="' + id + '" aria-pressed="false"></button>';
+    const b = ctl.querySelector('button');
+    const show = on => { b.classList.toggle('on', on); b.textContent = on ? 'On' : 'Off'; b.setAttribute('aria-pressed', String(on)); };
+    show(v !== false);
+    b.onclick = () => { const on = !b.classList.contains('on'); show(on); setV(f.p, on); };
+  } else if (f.t === 'pair') {
+    const ms = v || [1000, 2000];
+    ctl.innerHTML = '<div class="pair"><input type="number" id="' + id + '" min="' + f.min + '" max="' + f.max + '" step="' + f.step + '" aria-label="' + esc(f.l) + ' from"><span class="note">to</span><input type="number" min="' + f.min + '" max="' + f.max + '" step="' + f.step + '" aria-label="' + esc(f.l) + ' up to"></div><output>s</output>';
+    const [a, b] = ctl.querySelectorAll('input');
+    a.value = +(ms[0] / 1000).toFixed(2); b.value = +(ms[1] / 1000).toFixed(2);
+    const put = () => { let x = Math.max(f.min, +a.value || f.min), y = Math.max(x, +b.value || x); setV(f.p, [Math.round(x * 1000), Math.round(y * 1000)]); };
+    a.onchange = put; b.onchange = put;
+  } else {
+    ctl.innerHTML = '<input type="text" id="' + id + '" spellcheck="false">';
+    const t = ctl.querySelector('input'); t.value = v == null ? '' : v;
+    t.oninput = () => { setV(f.p, t.value); if (f.p === 'name') renderPresetSel(); };
+  }
+  return w;
+}
+function resetSection(s) {
+  const b = baseline(cur);
+  const paths = s.f.map(f => f.p);
+  if (s.contrast) ['bg', 'surface', 'ink', 'muted', 'accent', 'accentInk'].forEach(k => paths.push('colors.' + k));
+  if (s.lights) paths.push('lights');
+  paths.forEach(p => set(P(), p, copy(get(b, p))));
+  changed(); renderTab(); say('Reset ' + s.t.toLowerCase() + '.');
+}
+
+// contrast badges (WCAG): 4.5 for text, 3 for large text and controls
+function updateContrast() {
+  const box = document.querySelector('.contrast'); if (!box) return;
+  const c = P().colors;
+  const rows = [['Text on background', c.ink, c.bg, 4.5], ['Text on cards', c.ink, c.surface, 4.5], ['Quiet text on cards', c.muted, c.surface, 4.5],
+    ['Quiet text on background', c.muted, c.bg, 4.5], ['Button text on accent', c.accentInk, c.accent, 4.5], ['Accent on background', c.accent, c.bg, 3]];
+  box.innerHTML = rows.map(r => {
+    const x = ratio(r[1], r[2]), ok = x >= r[3];
+    return '<div class="cr"><span><i style="background:' + esc(r[1]) + '"></i><i style="background:' + esc(r[2]) + '"></i> ' + r[0] + '</span><span class="mono">' + x.toFixed(1) + ':1</span><span class="pill ' + (ok ? 'safe' : 'miss') + '">' + (ok ? 'Pass' : 'Low') + '</span></div>';
+  }).join('') + '<p class="note">Needs 4.5:1 for normal text, 3:1 for large text and controls.</p>';
+}
+
+function lightsEditor() {
+  const w = document.createElement('div'); w.style.display = 'grid'; w.style.gap = '10px';
+  const p = P(); if (!Array.isArray(p.lights)) p.lights = [];
+  p.lights.forEach((l, i) => {
+    const box = document.createElement('div'); box.className = 'light';
+    box.innerHTML = '<div class="row" style="justify-content:space-between"><b>Spot light ' + (i + 1) + '</b><button class="linkbtn" data-rm="' + i + '">Remove</button></div>';
+    const setL = (path, v) => { set(l, path, v); changed(); };
+    [R('x', 'Across', 0, 1, 0.01, '0 is the left edge, 1 the right'), R('y', 'Down (px)', -400, 1600, 10, 'From the top of the page'),
+      { p: 'color', t: 'tokcolor', l: 'Color', o: [['glow', 'Header glow'], ['accent', 'Accent'], ['safe', 'Safe'], ['warn', 'Warn'], ['miss', 'Miss']] },
+      R('glow.alpha', 'Glow strength', 0, 0.8, 0.01), R('glow.rx', 'Glow width', 40, 1600, 10), R('glow.ry', 'Glow height', 40, 1200, 10),
+      R('lift.amount', 'Grid lift', 0, 0.8, 0.01, 'How much it brightens the grid lines under it'), R('lift.rx', 'Lift width', 40, 1600, 10), R('lift.ry', 'Lift height', 40, 1200, 10)]
+      .forEach(f => box.appendChild(field(f, l, (pp, v) => setL(pp, v))));
+    w.appendChild(box);
+  });
+  const add = document.createElement('div'); add.className = 'row';
+  add.innerHTML = '<button class="btn sm">Add spot light</button><span class="note">Bands, vignettes and mood lights arrive in Phase 3.</span>';
+  add.querySelector('button').onclick = () => { P().lights.push({ type: 'spot', x: 0.5, y: 300, color: 'accent', glow: { rx: 420, ry: 260, alpha: 0.18 }, lift: { rx: 320, ry: 260, amount: 0.12 } }); changed(); renderTab(); };
+  w.appendChild(add);
+  w.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { P().lights.splice(+b.dataset.rm, 1); changed(); renderTab(); });
+  return w;
+}
+function jsonEditor() {
+  const w = document.createElement('div'); w.style.display = 'grid'; w.style.gap = '8px';
+  w.innerHTML = '<textarea class="mono" spellcheck="false" aria-label="Preset JSON"></textarea><div class="row"><button class="btn sm">Apply JSON</button><span class="note" role="status"></span></div>';
+  const ta = w.querySelector('textarea'), msg = w.querySelector('.note');
+  ta.value = JSON.stringify(P(), null, 2); ta.style.minHeight = '320px';
+  w.querySelector('button').onclick = () => {
+    try { const v = JSON.parse(ta.value); if (!isObj(v) || !isObj(v.colors)) throw new Error('needs a "colors" object'); v.id = cur; lib.presets[cur] = merge(BUILTIN.cobalt, v); changed(); renderPresetSel(); msg.textContent = 'Applied.'; }
+    catch (e) { msg.textContent = 'Not valid: ' + e.message; }
+  };
+  return w;
+}
+
+// ---------- preset bar ----------
+function renderPresetSel() {
+  $('presetSel').innerHTML = lib.order.map(id => {
+    const p = lib.presets[id], mod = JSON.stringify(p) !== JSON.stringify(saved.presets[id]);
+    return '<option value="' + esc(id) + '">' + esc(p.name || id) + (BUILTIN[id] ? '' : ' · custom') + (mod ? ' •' : '') + '</option>';
+  }).join('');
+  $('presetSel').value = cur;
+  $('bDel').textContent = BUILTIN[cur] ? 'Reset to built-in' : 'Delete';
+  renderCmpSel();
+}
+function slug(name) {
+  let base = String(name || 'preset').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'preset', id = base, n = 2;
+  while (lib.presets[id]) id = base + '-' + n++;
+  return id;
+}
+function addPreset(p, select) {
+  const id = slug(p.name || p.id);
+  const q = merge(BUILTIN.cobalt, p); q.id = id; delete q.base;
+  lib.presets[id] = q; lib.order.push(id);
+  if (select) cur = id;
+  return id;
+}
+$('presetSel').onchange = e => { cur = e.target.value; renderPresetSel(); renderTab(); pushAll(); };
+$('bNew').onclick = () => { const p = copy(P()); p.name = (p.name || cur) + ' copy'; addPreset(p, true); changed(); renderPresetSel(); renderTab(); say('Made ' + P().name + '. Rename it in Basic.'); };
+$('bDel').onclick = () => {
+  if (BUILTIN[cur]) { lib.presets[cur] = copy(BUILTIN[cur]); say('Reset ' + P().name + ' to the built-in version.'); }
+  else {
+    if (lib.order.length < 2) return;
+    const i = lib.order.indexOf(cur), name = P().name;
+    delete lib.presets[cur]; lib.order.splice(i, 1); cur = lib.order[Math.max(0, i - 1)];
+    say('Deleted ' + name + '. Undo brings it back.');
+  }
+  changed(); renderPresetSel(); renderTab(); pushAll();
+};
+$('bRevert').onclick = () => {
+  if (saved.presets[cur]) lib.presets[cur] = copy(saved.presets[cur]);
+  changed(); renderPresetSel(); renderTab(); say('Back to the saved version of ' + P().name + '.');
+};
+$('bUndo').onclick = undo; $('bRedo').onclick = redo;
+addEventListener('keydown', e => {
+  if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z') return;
+  if (e.target.matches('textarea, input[type=text]')) return;
+  e.preventDefault(); e.shiftKey ? redo() : undo();
+});
+$('tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; renderTab(); } };
+
+// ---------- change flow ----------
+let pushQueued = false, statusTimer = 0;
+function say(t) { $('status').textContent = t; clearTimeout(statusTimer); statusTimer = setTimeout(() => $('status').textContent = '', 4000); }
+function changed(fromHistory) {
+  if (!fromHistory) remember();
+  const dirty = JSON.stringify(lib) !== JSON.stringify(saved);
+  $('dirtyPill').hidden = !dirty;
+  try { if (dirty) localStorage.setItem(LS, JSON.stringify({ lib, at: Date.now() })); else localStorage.removeItem(LS); } catch (e) {}
+  updateContrast();
+  if (!pushQueued) { pushQueued = true; requestAnimationFrame(() => { pushQueued = false; pushAll(); }); }
+}
+
+// ---------- saving, export, import ----------
+function libForFile() { return { order: lib.order.slice(), presets: copy(lib.presets) }; }
+function selfFile() {
+  const libText = safeJSON(libForFile());
+  return SOURCE.replace(/<html[^>]*>/, HTML_TAG)
+    .replace(/(<script type="application\/json" id="hf-tuner-library">)[\s\S]*?(<\/script>)/, (m, a, b) => a + libText + b);
+}
+function download(name, text, type) {
+  try {
+    const url = URL.createObjectURL(new Blob([text], { type: type || 'text/plain' }));
+    const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    return true;
+  } catch (e) { return false; }
+}
+const framed = (() => { try { return window.top !== window; } catch (e) { return true; } })();
+$('bSave').onclick = () => {
+  download('hexforge-tuner.html', selfFile(), 'text/html');
+  saved = copy(lib); histBase = JSON.stringify(lib); changed(true); renderPresetSel();
+  say(framed ? 'Saved here. If no download started, this viewer blocks downloads: open the tuner as a local file, or use Export.' : 'Downloaded hexforge-tuner.html with your presets inside. Replace the old file with it.');
+};
+let dlgMode = 'preset';
+function presetFileJSON(p) { const q = copy(p); delete q.base; return JSON.stringify(q, null, 2); }
+function configSnippet(ids) {
+  const presets = {}; ids.forEach(id => { const q = copy(lib.presets[id]); delete q.id; presets[id] = q; });
+  return '<script type="application/json" id="hf-config">\n' + JSON.stringify({ presets, list: ids }, null, 2) + '\n</scr' + 'ipt>';
+}
+const EXPORTS = {
+  preset: { l: 'This preset', note: () => 'Drop this into presets/' + cur + '.json in the HEXFORGE repo, then run the build. Built-in presets keep their file name.', text: () => presetFileJSON(P()), file: () => cur + '.json' },
+  config: { l: 'Page config', note: () => 'Paste into a single-file tool\'s <head>, before the HEXFORGE ENGINE block. The tool then offers this preset, even if it isn\'t in the build.', text: () => configSnippet([cur]), file: () => 'hf-config-' + cur + '.html' },
+  script: { l: 'For the script', note: () => 'One preset as a single line, ready for the Tampermonkey script\'s preset list (Phase 5).', text: () => JSON.stringify(P()), file: () => cur + '.min.json' },
+  library: { l: 'Whole library', note: () => 'Every preset in this tuner. Import it into another copy of the tuner.', text: () => JSON.stringify(libForFile(), null, 2), file: () => 'hexforge-library.json' },
+};
+function openDlg(kind) {
+  $('dlg').hidden = false; $('dlgText').readOnly = kind === 'export';
+  if (kind === 'export') {
+    $('dlgTitle').textContent = 'Export';
+    $('dlgTabs').innerHTML = Object.keys(EXPORTS).map(k => '<button class="chip' + (k === dlgMode ? ' on' : '') + '" data-x="' + k + '">' + EXPORTS[k].l + '</button>').join('');
+    const x = EXPORTS[dlgMode];
+    $('dlgNote').textContent = x.note(); $('dlgText').value = x.text();
+    $('dlgActions').innerHTML = '<button class="btn primary sm" id="xCopy">Copy</button><button class="btn sm" id="xDl">Download</button><span class="note" id="xMsg"></span>';
+    $('xCopy').onclick = async () => { try { await navigator.clipboard.writeText($('dlgText').value); $('xMsg').textContent = 'Copied.'; } catch (e) { $('dlgText').select(); $('xMsg').textContent = 'Select all and copy (Ctrl+C).'; } };
+    $('xDl').onclick = () => { download(x.file(), $('dlgText').value, 'application/json'); $('xMsg').textContent = framed ? 'If nothing downloaded, use Copy.' : 'Downloaded.'; };
+  } else {
+    $('dlgTitle').textContent = 'Import';
+    $('dlgTabs').innerHTML = '';
+    $('dlgNote').textContent = 'Paste a preset (.json), a whole library, or a page config block. Or pick a file. Presets with a name already in use come in as a copy.';
+    $('dlgText').value = '';
+    $('dlgActions').innerHTML = '<button class="btn primary sm" id="iGo">Import</button><label class="btn sm">Choose file<input type="file" accept=".json,.html,.txt" id="iFile" hidden></label><span class="note" id="iMsg"></span>';
+    $('iFile').onchange = async e => { const f = e.target.files[0]; if (f) $('dlgText').value = await f.text(); };
+    $('iGo').onclick = () => { try { const n = importText($('dlgText').value); $('iMsg').textContent = 'Imported ' + n + ' preset' + (n === 1 ? '' : 's') + '.'; } catch (e) { $('iMsg').textContent = 'Could not read that: ' + e.message; } };
+  }
+  $('dlgText').focus();
+}
+function importText(text) {
+  text = text.trim();
+  const m = text.match(/<script[^>]*id="hf-config"[^>]*>([\s\S]*?)<\/script>/i); if (m) text = m[1];
+  const data = JSON.parse(text);
+  const list = [];
+  if (isObj(data) && isObj(data.colors)) list.push(data);
+  else if (Array.isArray(data)) data.forEach(p => isObj(p) && list.push(p));
+  else if (isObj(data) && isObj(data.presets)) for (const id in data.presets) list.push(Object.assign({ id }, data.presets[id]));
+  if (!list.length) throw new Error('no presets found');
+  let last;
+  list.forEach(p => {
+    const base = p.base && lib.presets[p.base] ? lib.presets[p.base] : BUILTIN.cobalt;
+    const full = merge(base, p); delete full.base;
+    if (full.id && lib.presets[full.id] && JSON.stringify(lib.presets[full.id]) === JSON.stringify(Object.assign({}, full))) return;
+    last = addPreset(full, false);
+  });
+  if (last) cur = last;
+  changed(); renderPresetSel(); renderTab(); pushAll();
+  return list.length;
+}
+$('bExport').onclick = () => openDlg('export');
+$('bImport').onclick = () => openDlg('import');
+$('dlgTabs').onclick = e => { const b = e.target.closest('[data-x]'); if (b) { dlgMode = b.dataset.x; openDlg('export'); } };
+const closeDlg = () => { $('dlg').hidden = true; };
+$('dlgClose').onclick = closeDlg;
+$('dlg').onclick = e => { if (e.target === $('dlg')) closeDlg(); };
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('dlg').hidden) closeDlg(); });
+if (restored) { $('restoreBanner').hidden = false; }
+$('bDiscard').onclick = () => { lib = copy(saved); histBase = JSON.stringify(lib); past = []; future = []; $('restoreBanner').hidden = true; afterLoad(); };
+
+// ---------- preview pages ----------
+const SAMPLE = '<p class="note">Sample content</p>';
+const head = (eb, h, lede) => '<header class="top"><button class="iconbtn" data-hf-switch>⬢</button><div class="eyebrow">' + eb + '</div><h1>' + h + '</h1><p class="lede">' + lede + '</p></header>';
+const PAGES = {
+  text: { l: 'Text', html: () => '<main class="wrap">' + head('Field notes', 'Reading on the backdrop', 'A long page of text, to check the grid and lights never fight the words.') +
+    '<section><div class="eyebrow">Article</div><div class="card"><h3>Why the honeycomb fades</h3>' +
+    '<p>The grid is strongest at the top of the page, under the header, where there is little to read. It fades out down the strip, so paragraphs further down sit on a calm background.</p>' +
+    '<p>Lights brighten the grid lines they pass over. A spot behind the header makes the title area feel lit, while the body text stays on the plain surface of the card.</p>' +
+    '<p>Live effects are short and faint: a hex pulses, a wave passes, the cursor leaves a soft glow. None of them should pull the eye away from a sentence.</p>' +
+    '<p>When a preset is too busy for reading, lower the strength, raise the fade start, or turn the effects off for that page only with a page override.</p></div>' + SAMPLE + '</section>' +
+    '<section><div class="eyebrow">Reference</div><div class="table-wrap"><table class="cs"><thead><tr><th>Setting</th><th>Use</th><th>Default</th></tr></thead><tbody><tr><td>Strength</td><td>Everything at once</td><td class="mono">1.0</td></tr><tr><td>Grid lines</td><td>Resting grid</td><td class="mono">0.14</td></tr><tr><td>Fade start</td><td>Where the grid fades</td><td class="mono">0</td></tr></tbody></table></div></section></main>' },
+  panels: { l: 'Panels', html: () => '<main class="wrap wide">' + head('Dashboard', 'Shift overview', 'A page full of cards and numbers.') +
+    '<section><div class="eyebrow">Today</div><div class="stats"><div><b>1,284</b><span>Units</span><i class="sbar"><i style="width:64%"></i></i></div><div><b>37</b><span>Open items</span><i class="sbar warn"><i style="width:30%"></i></i></div><div><b>98%</b><span>On track</span><i class="sbar safe"><i style="width:98%"></i></i></div><div><b>4</b><span>Flags</span><i class="sbar miss"><i style="width:12%"></i></i></div></div>' + SAMPLE + '</section>' +
+    '<section><div class="eyebrow">Tools</div><div class="tiles"><button class="tile main"><b>Start audit</b><span>The main action.</span></button><button class="tile"><b>Notes</b><span>Coaching sentences.</span></button><button class="tile"><b>To-do</b><span>Open items for the shift.</span></button><button class="tile hard"><b>Escalate</b><span>The risky option.</span></button></div></section>' +
+    '<section><div class="row2"><div class="card"><h3>Next up</h3><p>Review the flagged items before the huddle.</p><div class="row"><button class="btn primary">Open</button><button class="btn ghost">Later</button></div></div><div class="card"><h3>Status</h3><ul class="ticks"><li class="safe">Floors 1 and 2 clear</li><li class="warn">Floor 3 waiting</li><li class="miss">Floor 4 blocked</li></ul></div></div></section></main>' },
+  form: { l: 'Form', html: () => '<main class="wrap">' + head('Entry', 'Log an item', 'Inputs and buttons are where contrast breaks first.') +
+    '<section><div class="card"><div class="row2"><div class="field"><span class="lbl">Name</span><input type="text" placeholder="Type here"></div><div class="field"><span class="lbl">Area</span><select><option>Floor 1</option><option>Floor 2</option></select></div></div>' +
+    '<div class="field"><span class="lbl">Notes</span><textarea placeholder="Longer text"></textarea></div><div class="chips"><button class="chip on">Daily</button><button class="chip">Weekly</button><button class="toggle on">Follow up</button></div>' +
+    '<div class="row"><button class="btn primary">Save entry</button><button class="btn">Draft</button><button class="btn safe">Done</button><button class="btn miss">Clear</button></div></div>' +
+    '<div class="row2"><div class="fb good"><div class="verdict">Saved</div><p>Good feedback.</p></div><div class="fb bad"><div class="verdict">Missing a field</div><p>Bad feedback.</p></div></div>' + SAMPLE + '</section></main>' },
+  light: { l: 'Light card', html: () => '<main class="wrap">' + head('Embedded', 'A bright card on the theme', 'Content from another tool that keeps its own white background.') +
+    '<section><div class="card" style="background:#ffffff;color:#0d1526;border-color:#cbd5e1"><h3 style="color:#0d1526">Report from another system</h3><p style="color:#334155">This block keeps a plain white background, like an embedded report or a pasted table. Check that it does not look harsh next to the preset\'s own cards.</p>' +
+    '<table class="cs" style="color:#0d1526"><thead><tr><th style="color:#475569">Item</th><th style="color:#475569">Count</th></tr></thead><tbody><tr><td>Received</td><td class="mono">412</td></tr><tr><td>Shipped</td><td class="mono">398</td></tr></tbody></table></div>' +
+    '<div class="card"><h3>A normal card beside it</h3><p>For comparison.</p></div>' + SAMPLE + '</section></main>' },
+  lrat: { l: 'Mini LRAT', html: () => '<main class="wrap wide">' + head('Link Repository &amp; Access Toolkit', 'LRAT · LP Edition', 'Every link the shift needs, one search away.') +
+    '<section><div class="field"><span class="lbl">Search</span><input type="search" placeholder="Search links"></div><div class="chips big"><button class="chip on">All</button><button class="chip">Daily</button><button class="chip">Reports</button><button class="chip">Training</button><button class="chip">Safety</button></div></section>' +
+    '<section><div class="row2">' + ['Daily', 'Reports', 'Training', 'Safety'].map((g, i) => '<div class="card"><div class="eyebrow">' + g + '</div><div class="stack">' +
+      [['Shift huddle notes', 'Open the huddle sheet'], ['Audit tracker', 'This week\'s audits'], ['Training roster', 'Who is due'], ['Incident form', 'Report an incident'], ['Schedules', 'Rota by floor'], ['Floor map', 'Zones and stations'], ['Handoff log', 'End of shift'], ['Contacts', 'Who to call']]
+        .slice(i * 2, i * 2 + 2).map(x => '<button class="tile plain"><b>' + x[0] + '</b><span>' + x[1] + '</span></button>').join('') + '</div></div>').join('') +
+    '</div>' + SAMPLE + '</section></main>' },
+  blank: { l: 'Blank', html: () => '<main class="wrap">' + head('Empty', 'Just the backdrop', 'Nothing in the way of the grid, lights and effects.') + '</main>' },
+};
+let page = 'text', width = 'desktop', compare = false, cmpId = '__saved', mode = 'page';
+$('pageChips').innerHTML = Object.keys(PAGES).map(k => '<button class="chip' + (k === page ? ' on' : '') + '" data-v="' + k + '">' + PAGES[k].l + '</button>').join('');
+function chipGroup(el, fn) { el.addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; el.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === b)); fn(b.dataset.v); }); }
+chipGroup($('pageChips'), v => { page = v; buildFrames(); });
+chipGroup($('widthChips'), v => { width = v; $('stage').classList.toggle('phone', v === 'phone'); });
+chipGroup($('cmpChips'), v => { compare = v === 'on'; $('cmpSel').hidden = !compare; buildFrames(); });
+chipGroup($('modeChips'), v => { mode = v; buildFrames(); });
+$('cmpSel').onchange = e => { cmpId = e.target.value; buildFrames(); };
+function renderCmpSel() {
+  $('cmpSel').innerHTML = '<option value="__saved">Saved version</option>' + lib.order.map(id => '<option value="' + esc(id) + '">' + esc(lib.presets[id].name || id) + '</option>').join('');
+  $('cmpSel').value = cmpId === '__saved' || lib.presets[cmpId] ? cmpId : '__saved';
+}
+
+// the preview is the real engine in an iframe, fed the preset by postMessage
+const PART = id => { const el = $(id); return el ? el.textContent : ''; };
+const ENGINE = PART('hf-engine'), STYLES = PART('hf-styles'), FONTS = PART('hf-fonts');
+const BRIDGE = "addEventListener('message',function(e){var d=e.data;if(!d||d.hf!=='tuner')return;if(d.type==='preset'){HEXFORGE.register(d.preset);if(HEXFORGE.current()!==d.preset.id)HEXFORGE.use(d.preset.id,{silent:true});}});" +
+  "(function(){var n=0,t=performance.now();function f(now){n++;if(now-t>=1000){parent.postMessage({hf:'fps',fps:Math.round(n*1000/(now-t)),slot:window.name},'*');n=0;t=now;}requestAnimationFrame(f);}requestAnimationFrame(f);})();";
+function frameDoc(p) {
+  const cfg = { presets: {}, list: [p.id] }; cfg.presets[p.id] = p;
+  return '<!doctype html><html lang="en" data-hf-preset="' + esc(p.id) + '" data-hf-remember="off"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<script type="application/json" id="hf-config">' + safeJSON(cfg) + '</scr' + 'ipt><style>' + FONTS + '</style><style>' + STYLES + '</style>' +
+    (mode === 'over' ? '<style>.hf-canvas{z-index:2147483646!important}</style>' : '') +
+    '<script>' + ENGINE + '</scr' + 'ipt></head><body>' + PAGES[page].html() + '<script>' + BRIDGE + '</scr' + 'ipt></body></html>';
+}
+function slotPreset(slot) {
+  if (slot === 'a') return P();
+  const p = cmpId === '__saved' ? (saved.presets[cur] || BUILTIN[cur] || P()) : lib.presets[cmpId];
+  const q = copy(p); q.id = (q.id || 'cmp') + '-b'; return q;   // its own id, so the two frames never mix
+}
+function slotLabel(slot) {
+  if (slot === 'a') return 'A · ' + (P().name || cur) + ' (editing)';
+  return 'B · ' + (cmpId === '__saved' ? (P().name || cur) + ' as saved' : (lib.presets[cmpId].name || cmpId));
+}
+const fps = {};
+function buildFrames() {
+  const st = $('stage'); st.innerHTML = '';
+  (compare ? ['a', 'b'] : ['a']).forEach(slot => {
+    const fig = document.createElement('figure'); fig.className = 'frame';
+    fig.innerHTML = '<figcaption><span class="lbl" data-cap="' + slot + '"></span></figcaption>';
+    const f = document.createElement('iframe'); f.name = slot; f.title = 'Preview ' + slot.toUpperCase();
+    f.srcdoc = frameDoc(slotPreset(slot));
+    fig.appendChild(f); st.appendChild(fig);
+  });
+  labelFrames();
+}
+function labelFrames() { document.querySelectorAll('[data-cap]').forEach(el => el.textContent = slotLabel(el.dataset.cap)); }
+function pushAll() {
+  document.querySelectorAll('#stage iframe').forEach(f => {
+    try { f.contentWindow.postMessage({ hf: 'tuner', type: 'preset', preset: copy(slotPreset(f.name)) }, '*'); } catch (e) {}
+  });
+  labelFrames();
+}
+addEventListener('message', e => {
+  const d = e.data; if (!d || d.hf !== 'fps') return;
+  fps[d.slot] = d.fps;
+  const v = Math.min.apply(null, Object.keys(fps).filter(k => compare || k === 'a').map(k => fps[k]));
+  const el = $('fps'); el.textContent = v + ' fps'; el.className = 'pill ' + (v >= 50 ? 'safe' : v >= 40 ? 'warn' : 'miss');
+});
+
+renderPresetSel(); renderTab(); buildFrames();
+}
+</script>
+</body>
+</html>

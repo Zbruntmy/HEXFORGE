@@ -4,7 +4,7 @@
 Reads   presets/*.json (+ presets/order.json), src/hexforge.core.css, src/hexforge.engine.js, fonts/*.woff2
 Writes  dist/hexforge.css, dist/hexforge.js, dist/hexforge-fonts.css   (linked files, for git projects)
         dist/hexforge-block.html                                       (paste-in block, for single-file tools)
-        demo/*.html from demo/src/*.html  (<!--@@HEXFORGE@@--> becomes the block)
+        demo/*.html, tuner/*.html from their src/ folders  (<!--@@HEXFORGE@@--> becomes the block)
 
 Run:  python3 tools/build.py
 """
@@ -136,9 +136,10 @@ def main():
     ])
     (dist / "hexforge-block.html").write_text(block + "\n")
 
-    for src in sorted((ROOT / "demo/src").glob("*.html")):
-        page = src.read_text().replace("<!--@@HEXFORGE@@-->", block)
-        (ROOT / "demo" / src.name).write_text(page)
+    for folder in ("demo", "tuner"):
+        for src in sorted((ROOT / folder / "src").glob("*.html")):
+            page = src.read_text().replace("<!--@@HEXFORGE@@-->", block)
+            (ROOT / folder / src.name).write_text(page)
 
     kb = lambda p: "%.0f KB" % (p.stat().st_size / 1024)
     print("HEXFORGE v%s built · presets: %s" % (VERSION, ", ".join(order)))

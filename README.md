@@ -31,6 +31,17 @@ Then use the COBALT kit's markup (`.wrap`, `header.top`, `.btn`, `.card`, `.tile
 
 Page-only presets and overrides go in `<script type="application/json" id="hf-config">` before the engine. See the header of `src/hexforge.engine.js`.
 
+## Tuner
+
+`tuner/hexforge-tuner.html` is the HEXFORGE tuner: every knob, live previews on six mock pages (text, panels, form, light card, mini LRAT, blank), desktop or phone width, A/B compare, a contrast check and an FPS meter.
+
+- **Save file** downloads the tuner with your presets baked in. Replace the old file with it.
+- **Export** gives one preset as a `presets/*.json` file, a page config block for a single tool, a one-line version for the script, or the whole library.
+- **Import** takes any of those back in.
+- Unsaved changes are kept in the browser until you save or discard them.
+
+Open it as a local file for Save file to work. Viewers that block downloads still allow Export → Copy.
+
 ## Change it
 
 - Presets: `presets/*.json` (one file each, order in `presets/order.json`)
