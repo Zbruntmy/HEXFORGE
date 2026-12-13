@@ -7,7 +7,7 @@
 <meta name="claude:search" content="The HEXFORGE tuner: a style editor for a glowing honeycomb design system. Pick a preset, adjust colors, grid shape and size, lights and live effects with sliders, and watch live previews of sample pages side by side. Saves presets into its own file or exports them as JSON. A theme editor or design token studio.">
 <!--@@HEXFORGE@@-->
 <script type="application/json" id="hf-tuner-library">{"order":[],"presets":{}}</script>
-<style>
+<style id="hf-tuner-css">
   body{overflow:hidden}
   .app{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);height:100vh;height:100dvh}
   .panel{display:grid;grid-template-rows:auto auto minmax(0,1fr);border-right:1px solid var(--hf-line);background:color-mix(in srgb,var(--hf-bg) 88%,transparent);min-height:0}
@@ -61,7 +61,7 @@
 </style>
 </head>
 <body>
-<div class="app">
+<div class="app" id="hf-tuner-ui">
   <aside class="panel" aria-label="Preset settings">
     <div class="phead">
       <div class="brand">
@@ -113,11 +113,19 @@
   </div>
 </div>
 
-<script>
+<script id="hf-tuner-app">
 {
-/* HEXFORGE Tuner. The page's source is captured first, before anything changes it, so "Save file"
-   can write the tuner back out with the preset library baked into #hf-tuner-library. */
-const SOURCE = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+/* HEXFORGE Tuner. The page's own parts are captured first, before anything changes them, so
+   "Save file" can write the tuner back out with the preset library baked into #hf-tuner-library.
+   Only the tuner's own nodes are kept, so anything a viewer injects into the page is left out. */
+const SOURCE = (() => {
+  const ser = n => n.nodeType === 1 ? n.outerHTML : n.nodeType === 8 ? '<!--' + n.data + '-->' : n.nodeType === 3 && !n.data.trim() ? n.data : '';
+  const ownHead = n => n.nodeType !== 1 && n.nodeType !== 8 ? n.nodeType === 3 :
+    n.nodeType === 8 ? /HEXFORGE/.test(n.data) : /^(META|TITLE)$/.test(n.tagName) || /^hf-/.test(n.id);
+  const ownBody = n => n.nodeType === 3 ? true : n.nodeType === 1 && ['hf-tuner-ui', 'dlg', 'hf-tuner-app'].indexOf(n.id) >= 0;
+  return '<!DOCTYPE html>\n<html>\n<head>' + [...document.head.childNodes].filter(ownHead).map(ser).join('') +
+    '</head>\n<body>' + [...document.body.childNodes].filter(ownBody).map(ser).join('') + '</body>\n</html>\n';
+})();
 const HTML_TAG = '<html lang="en" data-hf-preset="cobalt" data-hf-presets="cobalt,light" data-hf-fx="off" data-hf-remember="off">';
 const H = window.HEXFORGE;
 const $ = id => document.getElementById(id);
@@ -417,22 +425,30 @@ function changed(fromHistory) {
 function libForFile() { return { order: lib.order.slice(), presets: copy(lib.presets) }; }
 function selfFile() {
   const libText = safeJSON(libForFile());
-  return SOURCE.replace(/<html[^>]*>/, HTML_TAG)
+  return SOURCE.replace('<html>', HTML_TAG)
     .replace(/(<script type="application\/json" id="hf-tuner-library">)[\s\S]*?(<\/script>)/, (m, a, b) => a + libText + b);
 }
-function download(name, text, type) {
+let dl = null;   // the artifact viewer's own save route, when the tuner runs there
+try { if (window.claude && typeof window.claude.use === 'function') window.claude.use('downloads').then(x => { dl = x; }).catch(() => {}); } catch (e) {}
+async function download(name, text, type) {
+  if (dl) {
+    try { await dl.save({ filename: name, data: text }); return 'saved'; }
+    catch (e) { return e && e.code === 'declined' ? 'declined' : 'failed'; }
+  }
   try {
     const url = URL.createObjectURL(new Blob([text], { type: type || 'text/plain' }));
     const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
-    return true;
-  } catch (e) { return false; }
+    return 'started';
+  } catch (e) { return 'failed'; }
 }
 const framed = (() => { try { return window.top !== window; } catch (e) { return true; } })();
-$('bSave').onclick = () => {
-  download('hexforge-tuner.html', selfFile(), 'text/html');
+$('bSave').onclick = async () => {
+  const r = await download('hexforge-tuner.html', selfFile(), 'text/html');
+  if (r === 'declined') { say('Save cancelled.'); return; }
+  if (r === 'failed') { say('This viewer can\'t save files. Open the tuner as a local file, or use Export, then Copy.'); return; }
   saved = copy(lib); histBase = JSON.stringify(lib); changed(true); renderPresetSel();
-  say(framed ? 'Saved here. If no download started, this viewer blocks downloads: open the tuner as a local file, or use Export.' : 'Downloaded hexforge-tuner.html with your presets inside. Replace the old file with it.');
+  say(dl ? 'Saved hexforge-tuner.html with your presets inside.' : framed ? 'If no download started, this viewer blocks downloads: open the tuner as a local file, or use Export.' : 'Downloaded hexforge-tuner.html with your presets inside. Replace the old file with it.');
 };
 let dlgMode = 'preset';
 function presetFileJSON(p) { const q = copy(p); delete q.base; return JSON.stringify(q, null, 2); }
@@ -455,7 +471,7 @@ function openDlg(kind) {
     $('dlgNote').textContent = x.note(); $('dlgText').value = x.text();
     $('dlgActions').innerHTML = '<button class="btn primary sm" id="xCopy">Copy</button><button class="btn sm" id="xDl">Download</button><span class="note" id="xMsg"></span>';
     $('xCopy').onclick = async () => { try { await navigator.clipboard.writeText($('dlgText').value); $('xMsg').textContent = 'Copied.'; } catch (e) { $('dlgText').select(); $('xMsg').textContent = 'Select all and copy (Ctrl+C).'; } };
-    $('xDl').onclick = () => { download(x.file(), $('dlgText').value, 'application/json'); $('xMsg').textContent = framed ? 'If nothing downloaded, use Copy.' : 'Downloaded.'; };
+    $('xDl').onclick = async () => { const r = await download(x.file(), $('dlgText').value, 'application/json'); $('xMsg').textContent = r === 'saved' ? 'Saved.' : r === 'declined' ? 'Cancelled.' : r === 'failed' ? 'Can\'t save here: use Copy.' : framed ? 'If nothing downloaded, use Copy.' : 'Downloaded.'; };
   } else {
     $('dlgTitle').textContent = 'Import';
     $('dlgTabs').innerHTML = '';
